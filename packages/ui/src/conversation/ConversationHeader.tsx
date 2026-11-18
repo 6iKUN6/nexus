@@ -32,41 +32,45 @@ export function ConversationHeader({
             <span className="text-fg-2">{PERSONAS[conversation.harnessId].name}</span>
           </span>
           <Tooltip content={conversation.cwd} mini>
-            <span className="flex min-w-0 items-center gap-1">
-              <IconFolder />
+            {/* Capped so a long path never squeezes the title or the actions;
+                the Tooltip above shows the full path on hover. */}
+            <span className="flex max-w-[220px] min-w-0 items-center gap-1">
+              <IconFolder className="shrink-0" />
               <span className="truncate font-mono text-[11px]">{conversation.cwd}</span>
             </span>
           </Tooltip>
           <StatusLabel state={conversation.state} />
         </div>
       </div>
-      {busy && (
-        <Tooltip content="停止运行 ⌘." mini>
-          <Button size="small" status="danger" icon={<IconRecordStop />} onClick={onStop}>
-            停止运行
-          </Button>
+      <div className="flex shrink-0 items-center gap-3">
+        {busy && (
+          <Tooltip content="停止运行 ⌘." mini>
+            <Button size="small" status="danger" icon={<IconRecordStop />} onClick={onStop}>
+              停止运行
+            </Button>
+          </Tooltip>
+        )}
+        <Tooltip content={previewOpen ? '关闭预览' : '预览 dev server'} mini>
+          <Button
+            size="small"
+            type={previewOpen ? 'secondary' : 'text'}
+            icon={<IconPublic />}
+            aria-pressed={previewOpen}
+            aria-label="预览面板"
+            onClick={onTogglePreview}
+          />
         </Tooltip>
-      )}
-      <Tooltip content={previewOpen ? '关闭预览' : '预览 dev server'} mini>
-        <Button
-          size="small"
-          type={previewOpen ? 'secondary' : 'text'}
-          icon={<IconPublic />}
-          aria-pressed={previewOpen}
-          aria-label="预览面板"
-          onClick={onTogglePreview}
-        />
-      </Tooltip>
-      <Tooltip content={detailOpen ? '隐藏详情' : '显示详情'} mini>
-        <Button
-          size="small"
-          type={detailOpen ? 'secondary' : 'text'}
-          icon={<IconLayout />}
-          aria-pressed={detailOpen}
-          aria-label="详情面板"
-          onClick={onToggleDetail}
-        />
-      </Tooltip>
+        <Tooltip content={detailOpen ? '隐藏详情' : '显示详情'} mini>
+          <Button
+            size="small"
+            type={detailOpen ? 'secondary' : 'text'}
+            icon={<IconLayout />}
+            aria-pressed={detailOpen}
+            aria-label="详情面板"
+            onClick={onToggleDetail}
+          />
+        </Tooltip>
+      </div>
     </header>
   );
 }
