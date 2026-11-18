@@ -33,6 +33,7 @@ import type { ThemePreference } from '../theme/themePreference';
 import { DetailPanel } from './DetailPanel';
 import { PreviewPanel } from './PreviewPanel';
 import { ResizeHandle } from './ResizeHandle';
+import { SettingsModal } from './SettingsModal';
 import { Sidebar } from './Sidebar';
 import { TabStrip } from './TabStrip';
 
@@ -66,6 +67,7 @@ export function Workspace({
 }: WorkspaceProps) {
   const [ui, setUi] = useUiState();
   const [creating, setCreating] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [collaboration, setCollaboration] = useState<'delegate' | 'handoff' | null>(null);
   const [handoffSuggestion, setHandoffSuggestion] = useState<HandoffSuggestion | null>(null);
@@ -257,6 +259,10 @@ export function Workspace({
       if (key === 'k') {
         event.preventDefault();
         searchRef.current?.focus();
+      } else if (key === ',') {
+        // macOS settings convention.
+        event.preventDefault();
+        setSettingsOpen(true);
       } else if (key === 't' && event.shiftKey) {
         event.preventDefault();
         reopen();
@@ -360,13 +366,23 @@ export function Workspace({
         unread={unread}
         onOpen={open}
         onNew={() => setCreating(true)}
-        harnesses={snapshot.harnesses}
         taskInbox={snapshot.taskInbox}
-        theme={theme}
-        onThemeChange={onThemeChange}
+        onOpenSettings={() => setSettingsOpen(true)}
         searchRef={searchRef}
         exporting={exporting}
         onExportDiagnostics={() => void exportDiagnostics()}
+      />
+      <SettingsModal
+        visible={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        theme={theme}
+        onThemeChange={onThemeChange}
+        harnesses={snapshot.harnesses}
+        conversations={conversations}
+        onOpenConversation={(id) => {
+          open(id);
+          setSettingsOpen(false);
+        }}
         mcpServers={snapshot.mcpServers}
         onMcpUpsert={(input) => void store.upsertMcpServer(input).catch(reportError)}
         onMcpRemove={(id) => void store.removeMcpServer(id).catch(reportError)}

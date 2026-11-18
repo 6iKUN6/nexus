@@ -1,13 +1,17 @@
 import { Button, Input, Modal, Popconfirm, Switch, Tooltip } from '@arco-design/web-react';
 import { IconDelete, IconEdit, IconPlus, IconThunderbolt } from '@arco-design/web-react/icon';
-import type { McpServerInput, McpServerView } from '@nexus/protocol';
+import type { HarnessInfo, McpServerInput, McpServerView } from '@nexus/protocol';
 import { useState } from 'react';
+import { PERSONAS } from '../model/types';
+import { supportsUserMcp } from '../model/userMcp';
 
 /**
- * User-managed MCP servers (D23, ADR 0020): a global list shown in the Agents
- * view. Servers are stdio commands the harness spawns with the conversation's
+ * User-managed MCP servers (D23, ADR 0020): a global pool shown in Settings.
+ * Servers are stdio commands the harness spawns with the conversation's
  * permissions; env values are ${VAR} placeholders resolved from the login
- * shell — secrets never touch the database.
+ * shell — secrets never touch the database. Each row shows which harnesses a
+ * server can be injected into; the per-conversation opt-in lives in the
+ * detail panel.
  */
 
 type Draft = {
@@ -40,10 +44,13 @@ function parseEnv(text: string): Record<string, string> {
 
 export function McpServersSection({
   servers,
+  harnesses,
   onUpsert,
   onRemove,
 }: {
   servers: McpServerView[];
+  /** Detected harnesses, for the per-row "injectable into" chips. */
+  harnesses: HarnessInfo[] | null;
   onUpsert: (input: McpServerInput) => void;
   onRemove: (id: string) => void;
 }) {
@@ -79,8 +86,7 @@ export function McpServersSection({
       </div>
       {servers.length === 0 ? (
         <p className="m-0 rounded-lg border border-dashed border-line-2 px-2.5 py-2 text-[11px] leading-relaxed text-fg-3">
-          还没有 MCP server。添加后可在会话详情里按会话启用；仅支持 MCP 的 harness 会加载（pi
-          不支持）。
+          还没有 MCP server，点右上角 + 添加第一个。
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -156,6 +162,33 @@ export function McpServersSection({
                   />
                 </Popconfirm>
               </div>
+              {harnesses && harnesses.length > 0 && (
+                <div className="mt-1 flex items-center gap-1">
+                  <span className="text-[11px] text-fg-3">注入到</span>
+                  {harnesses.map((h) => {
+                    const ok = supportsUserMcp(h.id, h.capabilities);
+                    return (
+                      <Tooltip
+                        key={h.id}
+                        mini
+                        content={
+                          ok
+                            ? `${PERSONAS[h.id].name} 支持注入；在会话详情里勾选后生效`
+                            : `${PERSONAS[h.id].name} 不支持注入 MCP server`
+                        }
+                      >
+                        <span
+                          className={`rounded px-1 py-px text-[11px] ${
+                            ok ? 'bg-tint-2 text-fg-1' : 'bg-tint-1 text-fg-4'
+                          }`}
+                        >
+                          {PERSONAS[h.id].name}
+                        </span>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
+              )}
             </li>
           ))}
         </ul>

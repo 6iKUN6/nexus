@@ -3,6 +3,7 @@ import { IconCopy, IconEdit } from '@arco-design/web-react/icon';
 import type { Conversation, HarnessId, HarnessInfo, McpServerView } from '@nexus/protocol';
 import { useState } from 'react';
 import { PERSONAS, type RunSummary } from '../model/types';
+import { supportsUserMcp } from '../model/userMcp';
 import { AgentAvatar } from './AgentAvatar';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -289,11 +290,7 @@ function McpOptIn({
   onConfigure: (patch: { enabledMcpIds?: string[] }) => void;
 }) {
   if (servers.length === 0) return null;
-  // Injection is verified for Claude (SDK mcpServers) and Codex
-  // (thread config.mcp_servers, ADR 0020); pi has extensions instead.
-  const injectable =
-    (conversation.harnessId === 'claude-code' || conversation.harnessId === 'codex') &&
-    harness?.capabilities?.mcp === true;
+  const injectable = supportsUserMcp(conversation.harnessId, harness?.capabilities);
   const available = servers.filter((server) => server.enabled);
   return (
     <div className="mt-2 border-t border-line-1 pt-2">
@@ -301,7 +298,7 @@ function McpOptIn({
       {!injectable ? (
         <p className="m-0 mt-1 text-[11px] leading-relaxed text-fg-3">
           {conversation.harnessId === 'pi'
-            ? 'pi 不支持 MCP；它的拓展在 Agents 视图管理。'
+            ? 'pi 不支持 MCP；它的扩展在设置（⌘,）的 Harness 管理里。'
             : '当前执行者不支持 MCP 注入。'}
         </p>
       ) : (

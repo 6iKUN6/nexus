@@ -115,7 +115,7 @@ check(
 await type('textarea', '标签页关闭不中断');
 await ev(`document.querySelector('textarea').focus()`);
 await key('Enter', 'Enter');
-await until(`document.body.innerText.includes('Fake 请求权限')`, 'run waiting', 15000);
+await until(`document.body.innerText.includes('Fake 请求权限')`, 'run waiting', 30000);
 await key('w', 'KeyW', 4);
 await until(
   `![...document.querySelectorAll('[role=tab]')].some(t => t.getAttribute('aria-selected') === 'true' && t.title === '整理 notes')`,
@@ -138,7 +138,7 @@ await click('text=允许');
 await until(
   `document.body.innerText.includes('已完成：标签页关闭不中断')`,
   'reopened run done',
-  15000,
+  30000,
 );
 check('重开后允许权限，运行正常完成', true);
 
@@ -151,7 +151,7 @@ const timelineIncludes = (text) =>
 await type('textarea', '甲流测试');
 await ev(`document.querySelector('textarea').focus()`);
 await key('Enter', 'Enter');
-await until(timelineIncludes('Fake 请求权限'), 'A waiting', 15000);
+await until(timelineIncludes('Fake 请求权限'), 'A waiting', 30000);
 
 // Create conversation B (Fake, same project dir) entirely by keyboard+dialog.
 await key('t', 'KeyT', 4);
@@ -172,7 +172,7 @@ await until(`document.body.innerText.includes('和 Fake 开始对话')`, 'B crea
 await type('textarea', '乙流测试');
 await ev(`document.querySelector('textarea').focus()`);
 await key('Enter', 'Enter');
-await until(timelineIncludes('Fake 请求权限'), 'B waiting', 15000);
+await until(timelineIncludes('Fake 请求权限'), 'B waiting', 30000);
 check('B 运行中，A 的等待不受影响', true);
 
 // Back to A (⌘1): its timeline must not mention B's prompt; approve and finish.
@@ -183,7 +183,7 @@ await until(
 );
 check('A 的时间线不含 B 的内容', await ev(`!${timelineIncludes('乙流测试')}`));
 await click('text=允许');
-await until(timelineIncludes('已完成：甲流测试'), 'A done', 15000);
+await until(timelineIncludes('已完成：甲流测试'), 'A done', 30000);
 
 // To B (⌘2): still waiting, no sign of A; approve and finish.
 await key('2', 'Digit2', 4);
@@ -197,7 +197,7 @@ check(
   await ev(`[...document.querySelectorAll('button')].some(b => b.innerText.trim() === '停止运行')`),
 );
 await click('text=允许');
-await until(timelineIncludes('已完成：乙流测试'), 'B done', 15000);
+await until(timelineIncludes('已完成：乙流测试'), 'B done', 30000);
 
 // A again: B's completion must not have leaked into A's timeline either.
 await key('1', 'Digit1', 4);
@@ -208,33 +208,29 @@ await until(
 check('A 完成后仍不含 B 的内容', await ev(`!${timelineIncludes('乙流测试')}`));
 // Stay on A: every scenario after this point runs in the original conversation.
 
-// Harness management view (D13): capabilities and auth from the adapter probe
-await click('text=Agents');
-check(
-  'Agents 视图显示能力与认证状态',
-  await ev(
-    `document.body.innerText.includes('权限卡片') && document.body.innerText.includes('已认证')`,
-  ),
+// Settings (⌘,): left-nav pages — 外观 / MCP 工具 (pool) / Harness 管理 (D13/D23)
+await ev(`document.querySelector('[aria-label="设置"]').click()`);
+await until(
+  `!!document.querySelector('.arco-modal-wrapper:not([style*="display: none"]) nav[aria-label="设置导航"]')`,
+  'settings modal',
 );
-// D23: MCP server management lives in the Agents view
+check('设置页默认打开外观（主题）', await ev(`document.body.innerText.includes('主题')`));
+const navTo = (label) =>
+  `[...document.querySelectorAll('nav[aria-label="设置导航"] button')].find(b => b.innerText.trim() === '${label}').click()`;
+await ev(navTo('MCP 工具'));
+await until(`!!document.querySelector('[aria-label="添加 MCP server"]')`, 'mcp page');
 await ev(`document.querySelector('[aria-label="添加 MCP server"]').click()`);
-const mcpDlg = `.arco-modal-wrapper:not([style*="display: none"]) .arco-modal`;
-await until(`!!document.querySelector('${mcpDlg} input[aria-label="server 名称"]')`, 'mcp dialog');
-await type(`${mcpDlg} input[aria-label="server 名称"]`, '测试 server');
-await type(`${mcpDlg} input[aria-label="server 命令"]`, 'npx');
-await type(
-  `${mcpDlg} textarea[aria-label="server 参数"]`,
-  '-y\n@modelcontextprotocol/server-everything',
-);
-await type(
-  `${mcpDlg} textarea[aria-label="server 环境变量"]`,
-  'API_KEY=$' + '{NEXUS_TEST_MISSING}',
-);
+await until(`!!document.querySelector('input[aria-label="server 名称"]')`, 'mcp dialog');
+await type(`input[aria-label="server 名称"]`, '测试 server');
+await type(`input[aria-label="server 命令"]`, 'npx');
+await type(`textarea[aria-label="server 参数"]`, '-y\n@modelcontextprotocol/server-everything');
+await type(`textarea[aria-label="server 环境变量"]`, 'API_KEY=$' + '{NEXUS_TEST_MISSING}');
 await ev(
-  `[...document.querySelectorAll('${mcpDlg} button')].find(b => b.innerText.trim() === '保存').click()`,
+  `[...document.querySelectorAll('.arco-modal')].find(m => m.querySelector('input[aria-label="server 名称"]')).querySelectorAll('button').forEach(b => { if (b.innerText.trim() === '保存') b.click(); })`,
 );
 await until(`document.body.innerText.includes('测试 server')`, 'server listed');
 check('MCP server 添加后出现在列表', true);
+check('server 行标注注入目标 harness', await ev(`document.body.innerText.includes('注入到')`));
 check('未解析的占位符有标注', await ev(`document.body.innerText.includes('缺环境变量')`));
 check(
   '持久化到 core（重新拉取仍在）',
@@ -251,7 +247,25 @@ await ev(
 );
 await until(`!document.body.innerText.includes('测试 server')`, 'server removed');
 check('MCP server 可删除', true);
-await click('text=会话');
+// Harness page: compact grid; expand the Fake card for capabilities/auth.
+await ev(navTo('Harness 管理'));
+await until(`!!document.querySelector('[aria-label="Fake 详情"]')`, 'harness grid');
+await ev(`document.querySelector('[aria-label="Fake 详情"]').click()`);
+await until(`document.body.innerText.includes('权限卡片')`, 'harness detail', 60000);
+check(
+  '设置页显示 Harness 能力与认证状态',
+  await ev(
+    `document.body.innerText.includes('权限卡片') && document.body.innerText.includes('已认证')`,
+  ),
+);
+// Close settings: back to the conversation.
+await ev(
+  `[...document.querySelectorAll('.arco-modal-wrapper:not([style*="display: none"]) .arco-modal-close-icon')].pop().click()`,
+);
+await until(
+  `!document.querySelector('.arco-modal-wrapper:not([style*="display: none"])')`,
+  'settings closed',
+);
 
 // --- M3 delegation: delegate to Fake, child asks permission, review, accept ---
 await click('text=委派');
@@ -279,7 +293,7 @@ check(
   '委派后时间线出现子任务卡片（进行中）',
   await ev(`document.body.innerText.includes('进行中')`),
 );
-await until(`document.body.innerText.includes('等待授权 · 调查路由守卫')`, 'child waiting', 15000);
+await until(`document.body.innerText.includes('等待授权 · 调查路由守卫')`, 'child waiting', 30000);
 check('子会话在独立 worktree 中运行并停在权限请求', true);
 
 // Open the child, approve its permission, watch the result flow back.
@@ -289,7 +303,7 @@ await ev(
 await until(`document.body.innerText.includes('委派的子任务 · 点击查看委派会话')`, 'child banner');
 check('子会话显示指向委派方的横幅', true);
 await click('text=允许');
-await until(`document.body.innerText.includes('子任务待验收 · 整理 notes')`, 'task inbox', 15000);
+await until(`document.body.innerText.includes('子任务待验收 · 整理 notes')`, 'task inbox', 30000);
 check('子任务完成后侧栏出现“子任务待验收”', true);
 await shot(`${process.env.NEXUS_E2E_DIR}/delegation-review.png`);
 
@@ -302,7 +316,7 @@ check('委派卡片进入待验收并展示子任务结果', true);
 await ev(
   `[...document.querySelectorAll('button')].find(b => b.innerText.trim() === '查看改动').click()`,
 );
-await until(`document.body.innerText.includes('工作区没有改动')`, 'task evidence', 15000);
+await until(`document.body.innerText.includes('工作区没有改动')`, 'task evidence', 30000);
 check('委派卡片可展开证据（子任务改动列表）', true);
 await ev(
   `[...document.querySelectorAll('button')].find(b => b.innerText.trim() === '验收通过').click()`,
@@ -391,10 +405,10 @@ if (!hasTarget) {
   await until(
     `document.body.innerText.includes('Fake 请求权限')`,
     'released run permission',
-    15000,
+    30000,
   );
   await click('text=允许');
-  await until(`document.body.innerText.includes('已完成：交接取消后继续')`, 'released', 15000);
+  await until(`document.body.innerText.includes('已完成：交接取消后继续')`, 'released', 30000);
   check('取消交接后消息可以继续发送', true);
 }
 

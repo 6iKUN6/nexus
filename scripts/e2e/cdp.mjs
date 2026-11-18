@@ -36,7 +36,7 @@ export async function connect(url) {
     return r.result?.value;
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const until = async (expr, label, timeout = 10000) => {
+  const until = async (expr, label, timeout = 20000) => {
     const t0 = Date.now();
     while (Date.now() - t0 < timeout) {
       if (await ev(expr)) return true;

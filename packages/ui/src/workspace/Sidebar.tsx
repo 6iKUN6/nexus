@@ -1,23 +1,10 @@
-import { Button, Input, Radio, Tooltip } from '@arco-design/web-react';
-import { IconDownload, IconPlus, IconSearch } from '@arco-design/web-react/icon';
-import type {
-  Conversation,
-  HarnessCapabilities,
-  HarnessInfo,
-  McpServerInput,
-  McpServerView,
-  PiExtension,
-  TaskStatus,
-} from '@nexus/protocol';
+import { Button, Input, Tooltip } from '@arco-design/web-react';
+import { IconDownload, IconPlus, IconSearch, IconSettings } from '@arco-design/web-react/icon';
+import type { Conversation, TaskStatus } from '@nexus/protocol';
 import { type Ref, useState } from 'react';
 import { NexusMark } from '../brand/NexusMark';
-import { PERSONAS } from '../model/types';
-import type { ThemePreference } from '../theme/themePreference';
 import { AgentAvatar } from './AgentAvatar';
-import { McpServersSection } from './McpServersSection';
-import { PiExtensionsSection } from './PiExtensionsSection';
 import { StatusIcon } from './StatusLabel';
-import { ThemeSwitcher } from './ThemeSwitcher';
 
 type SidebarProps = {
   conversations: Conversation[];
@@ -25,20 +12,10 @@ type SidebarProps = {
   unread: (conversation: Conversation) => boolean;
   onOpen: (id: string) => void;
   onNew: () => void;
-  harnesses: HarnessInfo[] | null;
   /** Delegated tasks awaiting the user, keyed by parent conversation (M3). */
   taskInbox: ReadonlyArray<{ conversationId: string; status: TaskStatus }>;
-  theme: ThemePreference;
-  onThemeChange: (theme: ThemePreference) => void;
-  /** User-managed MCP servers (D23), managed from the Agents view. */
-  mcpServers: McpServerView[];
-  onMcpUpsert: (input: McpServerInput) => void;
-  onMcpRemove: (id: string) => void;
-  /** pi user-scope extensions (D23); null until loaded. */
-  piExtensions: { extensions: PiExtension[]; piInstalled: boolean } | null;
-  onPiRefresh: () => Promise<void>;
-  onPiInstall: (source: string) => Promise<void>;
-  onPiRemove: (source: string) => Promise<void>;
+  /** Opens the settings modal (appearance, MCP servers, harness management). */
+  onOpenSettings: () => void;
   searchRef: Ref<HTMLInputElement>;
   exporting: boolean;
   onExportDiagnostics: () => void;
@@ -54,7 +31,6 @@ const relative = (at: number) => {
 };
 
 export function Sidebar(props: SidebarProps) {
-  const [mode, setMode] = useState<'conversations' | 'agents'>('conversations');
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
   const filtered = props.conversations.filter(
@@ -98,20 +74,10 @@ export function Sidebar(props: SidebarProps) {
             <Button size="small" icon={<IconPlus />} aria-label="新会话" onClick={props.onNew} />
           </Tooltip>
         </div>
-        <Radio.Group
-          type="button"
-          size="mini"
-          value={mode}
-          onChange={setMode}
-          className="flex [&>label]:flex-1 [&>label]:text-center"
-        >
-          <Radio value="conversations">会话</Radio>
-          <Radio value="agents">Agents</Radio>
-        </Radio.Group>
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="会话">
-        {mode === 'conversations' ? (
+        {
           <>
             {inboxCount > 0 && (
               <>
@@ -172,50 +138,31 @@ export function Sidebar(props: SidebarProps) {
               </p>
             )}
           </>
-        ) : (
-          <AgentsView
-            conversations={props.conversations}
-            harnesses={props.harnesses}
-            onOpen={props.onOpen}
-            mcpServers={props.mcpServers}
-            onMcpUpsert={props.onMcpUpsert}
-            onMcpRemove={props.onMcpRemove}
-            piExtensions={props.piExtensions}
-            onPiRefresh={props.onPiRefresh}
-            onPiInstall={props.onPiInstall}
-            onPiRemove={props.onPiRemove}
-          />
-        )}
+        }
       </nav>
 
-      <footer className="shrink-0 border-t border-line-1 px-3 pt-2 pb-3">
-        <SectionTitle className="px-0">Harness</SectionTitle>
-        <ul className="m-0 mb-2.5 flex list-none flex-col gap-1 p-0">
-          {/* DeepSeek Harness is deferred (2026-11-07); it stays detectable in core but is not shown yet. */}
-          {(props.harnesses ?? [])
-            .filter((harness) => harness.id !== 'dsh' && harness.id !== 'fake')
-            .map((harness) => (
-              <HarnessRow key={harness.id} harness={harness} />
-            ))}
-          {!props.harnesses && <li className="text-xs text-fg-3">检测中…</li>}
-        </ul>
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-fg-3">外观</span>
-          <ThemeSwitcher value={props.theme} onChange={props.onThemeChange} />
-        </div>
-        <div className="mt-2 flex items-center justify-between">
-          <span className="text-xs text-fg-3">诊断</span>
-          <Tooltip content="导出脱敏后的诊断包，用于反馈问题">
-            <Button
-              size="mini"
-              type="text"
-              loading={props.exporting}
-              icon={<IconDownload />}
-              aria-label="导出诊断包"
-              onClick={props.onExportDiagnostics}
-            />
-          </Tooltip>
-        </div>
+      <footer className="flex shrink-0 items-center justify-between border-t border-line-1 px-3 py-2">
+        <Tooltip content="设置 ⌘," mini>
+          <Button
+            size="small"
+            type="text"
+            icon={<IconSettings />}
+            aria-label="设置"
+            onClick={props.onOpenSettings}
+          >
+            设置
+          </Button>
+        </Tooltip>
+        <Tooltip content="导出脱敏后的诊断包，用于反馈问题">
+          <Button
+            size="mini"
+            type="text"
+            loading={props.exporting}
+            icon={<IconDownload />}
+            aria-label="导出诊断包"
+            onClick={props.onExportDiagnostics}
+          />
+        </Tooltip>
       </footer>
     </aside>
   );
@@ -311,152 +258,5 @@ function ConversationRow({
         </span>
       </span>
     </SidebarRow>
-  );
-}
-
-const CAPABILITY_LABELS: Array<[keyof HarnessCapabilities, string]> = [
-  ['streaming', '流式'],
-  ['permissions', '权限卡片'],
-  ['cancel', '取消'],
-  ['interrupt', '中断注入'],
-  ['resume', '会话续传'],
-  ['fork', '分支'],
-  ['mcp', 'MCP'],
-  ['usage', '用量统计'],
-];
-
-const AUTH_LABEL: Record<HarnessInfo['auth'], string> = {
-  unknown: '认证状态未知',
-  authenticated: '已认证',
-  unauthenticated: '未认证',
-};
-
-/** Read-only harness management (D13): detection, auth, capabilities, limitations. */
-function AgentsView({
-  conversations,
-  harnesses,
-  onOpen,
-  mcpServers,
-  onMcpUpsert,
-  onMcpRemove,
-  piExtensions,
-  onPiRefresh,
-  onPiInstall,
-  onPiRemove,
-}: {
-  conversations: Conversation[];
-  harnesses: HarnessInfo[] | null;
-  onOpen: (id: string) => void;
-  mcpServers: McpServerView[];
-  onMcpUpsert: (input: McpServerInput) => void;
-  onMcpRemove: (id: string) => void;
-  piExtensions: { extensions: PiExtension[]; piInstalled: boolean } | null;
-  onPiRefresh: () => Promise<void>;
-  onPiInstall: (source: string) => Promise<void>;
-  onPiRemove: (source: string) => Promise<void>;
-}) {
-  const visible = (harnesses ?? []).filter((h) => h.id !== 'dsh');
-  if (!harnesses) return <p className="px-2 py-4 text-center text-xs text-fg-3">检测中…</p>;
-  return (
-    <>
-      <McpServersSection servers={mcpServers} onUpsert={onMcpUpsert} onRemove={onMcpRemove} />
-      {visible.map((h) => {
-        const owned = conversations.filter((c) => c.harnessId === h.id);
-        return (
-          <section key={h.id} className="mb-1 px-2 pt-3">
-            <div className="flex items-center gap-2 pb-1">
-              <AgentAvatar agent={h.id} size="sm" />
-              <span className="text-[13px] font-semibold text-fg-1">{PERSONAS[h.id].name}</span>
-              <span className="ml-auto text-[11px] text-fg-3">
-                {h.chatSupported ? `${owned.length} 个会话` : 'M2'}
-              </span>
-            </div>
-            <div className="rounded-lg border border-line-1 bg-elevated px-2.5 py-2">
-              <dl className="m-0 grid grid-cols-[52px_1fr] gap-x-2 gap-y-1 text-[11px]">
-                <dt className="text-fg-3">状态</dt>
-                <dd className="m-0 text-fg-1">
-                  {!h.installed ? '未安装' : `${h.version ?? '已安装'} · ${AUTH_LABEL[h.auth]}`}
-                </dd>
-                {h.executablePath && (
-                  <>
-                    <dt className="text-fg-3">路径</dt>
-                    <dd
-                      className="nx-selectable m-0 truncate font-mono text-fg-2"
-                      title={h.executablePath}
-                    >
-                      {h.executablePath}
-                    </dd>
-                  </>
-                )}
-                {h.capabilities && (
-                  <>
-                    <dt className="text-fg-3">能力</dt>
-                    <dd className="m-0 flex flex-wrap gap-1">
-                      {CAPABILITY_LABELS.map(([key, label]) => (
-                        <span
-                          key={key}
-                          className={`rounded px-1 py-px ${
-                            h.capabilities?.[key]
-                              ? 'bg-tint-2 text-fg-1'
-                              : 'bg-tint-1 text-fg-4 line-through'
-                          }`}
-                        >
-                          {label}
-                        </span>
-                      ))}
-                    </dd>
-                  </>
-                )}
-              </dl>
-              {h.problem && <p className="m-0 mt-1.5 text-[11px] text-warn">{h.problem}</p>}
-              {(h.limitations ?? []).map((limitation) => (
-                <p key={limitation} className="m-0 mt-1 text-[11px] leading-relaxed text-fg-3">
-                  · {limitation}
-                </p>
-              ))}
-              {h.id === 'pi' && (
-                <PiExtensionsSection
-                  state={piExtensions}
-                  onRefresh={onPiRefresh}
-                  onInstall={onPiInstall}
-                  onRemove={onPiRemove}
-                />
-              )}
-            </div>
-            {owned.map((c) => (
-              <SidebarRow key={c.id} selected={false} onClick={() => onOpen(c.id)}>
-                <StatusIcon state={c.state} />
-                <span className="truncate text-xs text-fg-2">{c.title}</span>
-              </SidebarRow>
-            ))}
-          </section>
-        );
-      })}
-    </>
-  );
-}
-
-function HarnessRow({ harness }: { harness: HarnessInfo }) {
-  const status = !harness.installed
-    ? { text: '未安装', dot: 'bg-sys-gray' }
-    : harness.problem
-      ? { text: '异常', dot: 'bg-warn' }
-      : { text: harness.version ?? '已安装', dot: 'bg-ok' };
-  return (
-    <li className="flex items-center gap-2 text-xs">
-      <AgentAvatar agent={harness.id} size="xs" />
-      <Tooltip
-        content={harness.problem ?? harness.executablePath ?? '未在 PATH 中找到'}
-        mini
-        position="right"
-      >
-        <span className="truncate text-fg-2">{harness.displayName}</span>
-      </Tooltip>
-      <span className="ml-auto flex items-center gap-1 text-fg-3">
-        <span className={`size-1.5 rounded-full ${status.dot}`} />
-        {status.text}
-        {harness.installed && !harness.chatSupported && <span className="text-fg-4">· M2</span>}
-      </span>
-    </li>
   );
 }
