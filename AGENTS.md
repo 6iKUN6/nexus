@@ -131,3 +131,10 @@ Need something across a boundary? Add an RPC method to `protocol/src/rpc.ts` (sc
 - Commit messages use Conventional Commits: `feat(core): …`, `fix(ui): …`, `docs: …`, `chore: …`, `test: …`, `refactor: …`.
 - Probes: `help` is free. **Every other scenario spends the developer's model quota, so ask before running them.**
 - Don't add dependencies casually. Check maintenance status and size, put internal packages in `devDependencies` of `desktop` (they get bundled), and keep native modules in `dependencies`.
+
+## Working with the user
+
+- **Write user-facing replies fresh.** Never copy or lightly rephrase your reasoning, tool output, or instructions to subagents, and never keep that style: explain in the user's own language, with full terms, leaving internal shorthand, jargon and abbreviations out.
+- **Keep going; stop to ask only in four cases**: the task's scope changed significantly, you are truly blocked, a decision is genuinely the user's to make, or you are about to do something irreversible or destructive. In every other case, finish the work. If your closing message would be a suggestion, a plan, or a routine question ("要不要我…?"), that is a next step you have permission to take — take it yourself under reasonable, reversible assumptions. No self-doubt, no stopping at "here is what I could do", no half-finished deliverables.
+- **Don't perform conciseness.** Clarity sets the length, never the other way round. Do not fake brevity with fewer lines at all costs, cryptic short variable names, compressed formatting, or dense one-liners — not in code, not in prose.
+- **Reasoning effort**: start new integration work at `medium`; raise it only when the task proves to need more.
