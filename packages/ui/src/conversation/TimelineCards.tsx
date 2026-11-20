@@ -13,6 +13,7 @@ import {
 import type { HarnessId, PermissionOption } from '@nexus/protocol';
 import { useEffect, useState } from 'react';
 import { failureTitle } from '../model/buildTimeline';
+import { failureKind } from '../model/failures';
 import { toolDisplayName } from '../model/toolNames';
 import { PERSONAS, type TimelineItem } from '../model/types';
 
@@ -193,13 +194,29 @@ function rank(option: PermissionOption): number {
   return { reject_once: 0, reject_always: 1, allow_always: 2, allow_once: 3 }[option.kind];
 }
 
+const FAILURE_KIND_COPY = {
+  context: {
+    title: '上下文超出模型窗口',
+    hint: '这次对话积累的上下文超过了模型上限，重试不会成功。把任务交接给另一个 Agent，在接收方继续。',
+  },
+  storage: {
+    title: '本地存储写入失败',
+    hint: '检查磁盘空间后点「重试」重新发送；写入恢复前不要继续在这个会话里操作。',
+  },
+} as const;
+
 export function FailureCard({
   item,
   onRetry,
+  onOpenHandoff,
 }: {
   item: Of<'failure'>;
   onRetry: (() => void) | null;
+  /** Context overflow cannot be retried; a handoff is the way out (ADR 0022). */
+  onOpenHandoff: (() => void) | null;
 }) {
+  const kind = failureKind(item.code, item.message);
+  const copy = kind === 'other' ? null : FAILURE_KIND_COPY[kind];
   return (
     <Card tone="bad">
       <div className="flex items-start gap-3 px-3.5 py-3">
@@ -207,19 +224,28 @@ export function FailureCard({
           <IconExclamationCircle />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-fg-1">{failureTitle(item.code)}</div>
+          <div className="text-[13px] font-semibold text-fg-1">
+            {copy?.title ?? failureTitle(item.code)}
+          </div>
           <div className="nx-selectable mt-0.5 text-xs break-words whitespace-pre-wrap text-fg-2">
             {item.message}
           </div>
+          {copy && <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-fg-3">{copy.hint}</p>}
           <div className="mt-1 font-mono text-[10px] text-fg-4">{item.code}</div>
         </div>
-        {onRetry && (
-          <Tooltip content="重新发送上一条消息（不会自动重放已执行的操作）" mini>
-            <Button size="small" type="primary" onClick={onRetry}>
-              重试
-            </Button>
-          </Tooltip>
-        )}
+        {kind === 'context'
+          ? onOpenHandoff && (
+              <Button size="small" type="primary" onClick={onOpenHandoff}>
+                交接给其他 Agent
+              </Button>
+            )
+          : onRetry && (
+              <Tooltip content="重新发送上一条消息（不会自动重放已执行的操作）" mini>
+                <Button size="small" type="primary" onClick={onRetry}>
+                  重试
+                </Button>
+              </Tooltip>
+            )}
       </div>
     </Card>
   );

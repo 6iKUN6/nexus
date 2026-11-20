@@ -39,7 +39,13 @@ describe('fake adapter', () => {
     ]);
     const events = await collect(s.sendPrompt({ runId: 'r1', text: '' }));
     const types = events.map((e) => e.type);
-    expect(types).toEqual(['run.started', 'tool.started', 'tool.completed', 'run.completed']);
+    expect(types).toEqual([
+      'run.started',
+      'usage.updated',
+      'tool.started',
+      'tool.completed',
+      'run.completed',
+    ]);
   });
 
   it('emits thinking deltas and nests scripted child tools under their parent', async () => {
@@ -55,7 +61,10 @@ describe('fake adapter', () => {
     ]);
     const events = await collect(s.sendPrompt({ runId: 'r1', text: '' }));
     for (const event of events) expect(agentEventSchema.parse(event)).toEqual(event);
-    expect(events[1]).toEqual({ type: 'thinking.delta', runId: 'r1', text: '想一下' });
+    expect(events.find((e) => e.type === 'thinking.delta')).toMatchObject({
+      type: 'thinking.delta',
+      text: '想一下',
+    });
     const child = events.find((e) => e.type === 'tool.started' && e.name === 'Glob');
     expect(child).toMatchObject({ parentToolCallId: 'r1-tool-0' });
   });
@@ -67,6 +76,7 @@ describe('fake adapter', () => {
     ]);
     const iterator = s.sendPrompt({ runId: 'r1', text: '' })[Symbol.asyncIterator]();
     await iterator.next(); // run.started
+    await iterator.next(); // usage.updated
     const request = (await iterator.next()).value as AgentEvent;
     expect(request.type).toBe('permission.requested');
     if (request.type !== 'permission.requested') return;

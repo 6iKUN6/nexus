@@ -32,6 +32,9 @@ const MAX_TEXT = 2000;
 const truncate = (text: string): string =>
   text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text;
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /** pi tool results are usually {content:[{type:'text',text}]}; be liberal. */
 const summarizeResult = (result: unknown): string | null => {
   if (result == null) return null;
@@ -177,7 +180,7 @@ async function createPiSession(
 
   // Handshake: pi queues stdin commands from the start, so get_state doubles
   // as the readiness check (the user's extensions emit noise before it).
-  await new Promise<void>((resolve, reject) => {
+  const init = await new Promise<Record<string, unknown>>((resolve, reject) => {
     const timer = setTimeout(() => {
       off();
       reject(new Error('pi 启动超时。'));
@@ -186,8 +189,11 @@ async function createPiSession(
       if (msg.type === 'response' && msg.id === 'nexus-init') {
         clearTimeout(timer);
         off();
-        if ((msg as { success?: unknown }).success === true) resolve();
-        else reject(new Error(`pi 初始化失败: ${String((msg as { error?: unknown }).error)}`));
+        if ((msg as { success?: unknown }).success === true) {
+          resolve(msg as Record<string, unknown>);
+        } else {
+          reject(new Error(`pi 初始化失败: ${String((msg as { error?: unknown }).error)}`));
+        }
       }
     });
     proc.onExit((code) => {
@@ -197,6 +203,13 @@ async function createPiSession(
     });
     proc.send({ id: 'nexus-init', type: 'get_state' });
   });
+
+  // get_state also reports the selected model and its window (ADR 0023); pi
+  // never reports them again, so they ride on every usage event.
+  const initModel = isObject(init.data) && isObject(init.data.model) ? init.data.model : null;
+  const modelName = initModel && typeof initModel.name === 'string' ? initModel.name : null;
+  const modelContextWindow =
+    initModel && typeof initModel.contextWindow === 'number' ? initModel.contextWindow : null;
 
   let active: { runId: string } | null = null;
   let disposed = false;
@@ -286,6 +299,8 @@ async function createPiSession(
                 runId,
                 inputTokens: typeof usage.input === 'number' ? usage.input : null,
                 outputTokens: typeof usage.output === 'number' ? usage.output : null,
+                contextWindow: modelContextWindow,
+                model: modelName,
                 estimated: false,
               });
             }

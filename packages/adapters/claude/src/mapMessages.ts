@@ -39,6 +39,17 @@ function truncate(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
+/** Prompt tokens of one turn: input + cache reads + cache writes (ADR 0023). */
+function promptTokens(usage: Json): number | null {
+  const parts = [
+    usage.input_tokens,
+    usage.cache_creation_input_tokens,
+    usage.cache_read_input_tokens,
+  ].filter((part): part is number => typeof part === 'number');
+  if (parts.length === 0) return null;
+  return parts.reduce((sum, part) => sum + part, 0);
+}
+
 /** Keeps the fields a human needs to recognise the call; large payloads are cut. */
 export function summarizeToolInput(input: unknown): unknown {
   if (!isObject(input)) return input ?? null;
@@ -107,23 +118,46 @@ export function mapSdkMessage(message: unknown, state: MapperState): AgentEvent[
 
     case 'assistant': {
       if (typeof message.error === 'string') state.assistantError = message.error;
-      const content = isObject(message.message) ? message.message.content : null;
-      if (!Array.isArray(content)) return [];
+      const inner = isObject(message.message) ? message.message : null;
+      const content = inner?.content ?? null;
       const events: AgentEvent[] = [];
-      for (const block of content) {
-        if (!isObject(block) || block.type !== 'tool_use') continue;
-        const toolCallId = String(block.id ?? '');
-        const name = String(block.name ?? 'tool');
-        if (!toolCallId || state.tools.has(toolCallId)) continue;
-        state.tools.set(toolCallId, name);
-        events.push({
-          type: 'tool.started',
-          runId,
-          toolCallId,
-          name,
-          input: summarizeToolInput(block.input),
-          parentToolCallId: parent,
-        });
+      if (Array.isArray(content)) {
+        for (const block of content) {
+          if (!isObject(block) || block.type !== 'tool_use') continue;
+          const toolCallId = String(block.id ?? '');
+          const name = String(block.name ?? 'tool');
+          if (!toolCallId || state.tools.has(toolCallId)) continue;
+          state.tools.set(toolCallId, name);
+          events.push({
+            type: 'tool.started',
+            runId,
+            toolCallId,
+            name,
+            input: summarizeToolInput(block.input),
+            parentToolCallId: parent,
+          });
+        }
+      }
+      // Per-turn usage (ADR 0023): the prompt side is what the context holds.
+      // Sub-agent messages report their own window, so they never move the
+      // main conversation's number.
+      if (parent === null && inner) {
+        const usage = isObject(inner.usage) ? inner.usage : null;
+        if (usage) {
+          const input = promptTokens(usage);
+          const output = typeof usage.output_tokens === 'number' ? usage.output_tokens : null;
+          if (input !== null || output !== null) {
+            events.push({
+              type: 'usage.updated',
+              runId,
+              inputTokens: input,
+              outputTokens: output,
+              contextWindow: null,
+              model: typeof inner.model === 'string' ? inner.model : null,
+              estimated: false,
+            });
+          }
+        }
       }
       return events;
     }
@@ -153,13 +187,26 @@ export function mapSdkMessage(message: unknown, state: MapperState): AgentEvent[
       const events: AgentEvent[] = [];
       const usage = message.usage;
       if (isObject(usage)) {
-        const input = typeof usage.input_tokens === 'number' ? usage.input_tokens : null;
-        const output = typeof usage.output_tokens === 'number' ? usage.output_tokens : null;
+        // The result is the only place the window appears; assistant messages
+        // carry the per-turn tokens. modelUsage is keyed by model id.
+        const modelUsage = isObject(message.modelUsage) ? message.modelUsage : null;
+        let contextWindow: number | null = null;
+        let model: string | null = null;
+        if (modelUsage) {
+          const [key, entry] =
+            Object.entries(modelUsage).find(([, value]) => isObject(value)) ?? [];
+          if (key !== undefined && isObject(entry)) {
+            model = typeof entry.canonicalModel === 'string' ? entry.canonicalModel : key;
+            contextWindow = typeof entry.contextWindow === 'number' ? entry.contextWindow : null;
+          }
+        }
         events.push({
           type: 'usage.updated',
           runId,
-          inputTokens: input,
-          outputTokens: output,
+          inputTokens: promptTokens(usage),
+          outputTokens: typeof usage.output_tokens === 'number' ? usage.output_tokens : null,
+          contextWindow,
+          model,
           estimated: false,
         });
       }

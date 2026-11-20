@@ -18,6 +18,7 @@ import {
 import { Timeline } from '../conversation/Timeline';
 import { buildTimeline } from '../model/buildTimeline';
 import type { CoreSnapshot, CoreStore } from '../model/coreStore';
+import { type ConversationNotice, conversationNotices } from '../model/notifications';
 import {
   CHAT_MIN,
   DETAIL_DEFAULT,
@@ -44,6 +45,10 @@ type WorkspaceProps = {
   revealPath: ((path: string) => void) | null;
   /** Electron shell: the preview pane can embed a real webview (ADR 0014). */
   webPreview: boolean;
+  /** Shows an OS notification; null in shells without one (ADR 0021). */
+  notify: ((notice: { title: string; body: string; conversationId: string }) => void) | null;
+  /** Subscribes to notification clicks; returns an unsubscribe (ADR 0021). */
+  onNotificationClick: ((handler: (conversationId: string) => void) => () => void) | null;
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
 };
@@ -62,6 +67,8 @@ export function Workspace({
   pickDirectory,
   revealPath,
   webPreview,
+  notify,
+  onNotificationClick,
   theme,
   onThemeChange,
 }: WorkspaceProps) {
@@ -220,6 +227,44 @@ export function Workspace({
     },
     [setUi],
   );
+
+  // Opens the handoff dialog prefilled from the log (D22); a failed read just
+  // means an empty form, never a blocked handoff. Also the recovery entry for
+  // a run that overflowed its context window (ADR 0022).
+  const openHandoff = useCallback(() => {
+    if (!activeId) return;
+    store
+      .suggestHandoff(activeId)
+      .then(setHandoffSuggestion, () => setHandoffSuggestion(null))
+      .finally(() => setCollaboration('handoff'));
+  }, [store, activeId]);
+
+  // OS notifications (ADR 0021): a background conversation starts waiting for
+  // the user, finishes or fails. Silent only while the window is focused on
+  // that same conversation — the card on screen already says it.
+  const previousConversations = useRef<readonly Conversation[] | null>(null);
+  useEffect(() => {
+    const previous = previousConversations.current;
+    previousConversations.current = conversations;
+    if (!previous || !notify) return;
+    const notices = conversationNotices(previous, conversations, {
+      activeId,
+      focused: document.hasFocus(),
+    });
+    for (const notice of notices) {
+      notify({
+        conversationId: notice.conversation.id,
+        title: noticeTitle(notice),
+        body: noticeBody(notice),
+      });
+    }
+  }, [conversations, activeId, notify]);
+
+  // Clicking a notification brings its conversation forward.
+  useEffect(() => {
+    if (!onNotificationClick) return;
+    return onNotificationClick((id) => open(id));
+  }, [onNotificationClick, open]);
 
   const close = useCallback(
     (id: string) => {
@@ -442,6 +487,7 @@ export function Workspace({
                     .then(({ messages }) => setAgentMessages(messages))
                     .catch(reportError);
                 }}
+                onOpenHandoff={openHandoff}
                 onRequestHandoff={(toHarnessId) => {
                   // The agent asked first; suggestHandoff still fills goal and
                   // next action, but the agent's target wins over the derived one.
@@ -467,17 +513,13 @@ export function Workspace({
                 }
                 onSend={send}
                 onStop={() => store.cancel(active.id).catch(reportError)}
+                runs={timeline?.runs ?? []}
                 onCollaboration={(mode) => {
                   if (mode !== 'handoff') {
                     setCollaboration(mode);
                     return;
                   }
-                  // Prefill from core before opening (D22); a failed read just
-                  // means an empty form, never a blocked handoff.
-                  store
-                    .suggestHandoff(active.id)
-                    .then(setHandoffSuggestion, () => setHandoffSuggestion(null))
-                    .finally(() => setCollaboration('handoff'));
+                  openHandoff();
                 }}
               />
             </main>
@@ -643,4 +685,26 @@ function Welcome({
       )}
     </div>
   );
+}
+
+function noticeTitle({ kind, conversation }: ConversationNotice): string {
+  switch (kind) {
+    case 'waiting':
+      return `需要你处理 · ${conversation.title}`;
+    case 'completed':
+      return `已完成 · ${conversation.title}`;
+    case 'failed':
+      return `运行失败 · ${conversation.title}`;
+  }
+}
+
+function noticeBody({ kind, conversation }: ConversationNotice): string {
+  switch (kind) {
+    case 'waiting':
+      return 'Agent 在等待你的授权或确认。';
+    case 'completed':
+      return conversation.preview || '运行已完成。';
+    case 'failed':
+      return '打开会话查看原因。';
+  }
 }

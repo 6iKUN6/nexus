@@ -111,6 +111,8 @@ describe('pi adapter session', () => {
     expect(events.find((e) => e.type === 'usage.updated')).toMatchObject({
       inputTokens: 5972,
       outputTokens: 22,
+      contextWindow: 1048576,
+      model: 'Kimi K3',
       estimated: false,
     });
     expect(events.at(-1)).toMatchObject({ type: 'run.completed', stopReason: 'end_turn' });

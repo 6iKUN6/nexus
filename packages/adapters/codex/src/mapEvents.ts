@@ -60,10 +60,12 @@ export type RunMapper = {
   handleNotification(method: string, params: unknown): AgentEvent[];
 };
 
-export function createRunMapper(runId: string): RunMapper {
+export function createRunMapper(runId: string, options: { model?: string | null } = {}): RunMapper {
   // Items that streamed deltas; their completed payload must not repeat it.
   const streamedText = new Set<string>();
   const streamedReasoning = new Set<string>();
+  // The thread's model; token usage reports the window, not the name (ADR 0023).
+  const model = options.model ?? null;
 
   const mapItemStarted = (item: ThreadItem): AgentEvent[] => {
     switch (item.type) {
@@ -202,6 +204,9 @@ export function createRunMapper(runId: string): RunMapper {
               runId,
               inputTokens: input,
               outputTokens: output,
+              contextWindow:
+                typeof usage?.modelContextWindow === 'number' ? usage.modelContextWindow : null,
+              model,
               estimated: false,
             },
           ];

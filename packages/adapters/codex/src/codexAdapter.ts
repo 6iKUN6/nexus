@@ -183,9 +183,9 @@ async function createCodexSession(
           sandbox: 'workspace-write',
           ...threadConfig,
         });
-    const thread = (started as { thread?: { id?: string } }).thread;
+    const thread = (started as { thread?: { id?: string; model?: string } }).thread;
     if (!thread?.id) throw new Error('codex 没有返回会话 id');
-    return buildSession(link, thread.id);
+    return buildSession(link, thread.id, typeof thread.model === 'string' ? thread.model : null);
   } catch (error) {
     // Best effort: the session never started, so the caller only needs the
     // group gone, not a verdict (the error below is the report).
@@ -194,7 +194,7 @@ async function createCodexSession(
   }
 }
 
-function buildSession(link: StdioJsonRpc, threadId: string): AdapterSession {
+function buildSession(link: StdioJsonRpc, threadId: string, model: string | null): AdapterSession {
   let active: { runId: string; turnId: Promise<string> } | null = null;
   let disposed = false;
   const approvals = new Map<string, PendingApproval>();
@@ -215,7 +215,7 @@ function buildSession(link: StdioJsonRpc, threadId: string): AdapterSession {
       if (disposed) throw new Error('Session is disposed');
       if (active) throw new Error('A run is already in progress for this session');
 
-      const mapper = createRunMapper(runId);
+      const mapper = createRunMapper(runId, { model });
       const queue = new AsyncQueue<AgentEvent>();
       queue.push({ type: 'run.started', runId });
 

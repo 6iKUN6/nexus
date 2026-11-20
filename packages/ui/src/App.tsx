@@ -16,6 +16,10 @@ export type Platform = {
   revealPath?: (path: string) => void;
   /** The shell can embed a real <webview> for the preview pane (ADR 0014). */
   webPreview?: boolean;
+  /** Shows an OS notification; absent in shells without one (ADR 0021). */
+  notify?: (notice: { title: string; body: string; conversationId: string }) => void;
+  /** Subscribes to notification clicks; returns an unsubscribe function (ADR 0021). */
+  onNotificationClick?: (handler: (conversationId: string) => void) => () => void;
 };
 
 export type AppProps = {
@@ -45,6 +49,8 @@ export function App({ connect, platform }: AppProps) {
       pickDirectory={platform.pickDirectory ?? null}
       revealPath={platform.revealPath ?? null}
       webPreview={platform.webPreview ?? false}
+      notify={platform.notify ?? null}
+      onNotificationClick={platform.onNotificationClick ?? null}
       theme={preference}
       onThemeChange={setPreference}
     />

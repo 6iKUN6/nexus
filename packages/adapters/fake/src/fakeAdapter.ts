@@ -75,7 +75,7 @@ export function createFakeAdapter(options: FakeAdapterOptions = {}): AgentAdapte
           resume: false,
           fork: false,
           mcp: false,
-          usage: false,
+          usage: true,
         },
         limitations: ['Scripted responses only.'],
       };
@@ -125,6 +125,17 @@ function createFakeSession(
     signal: AbortSignal,
   ): AsyncGenerator<AgentEvent> {
     yield { type: 'run.started', runId };
+    // Scripted usage so the context indicator is exercised without a real
+    // harness (ADR 0023).
+    yield {
+      type: 'usage.updated',
+      runId,
+      inputTokens: 32_000,
+      outputTokens: 480,
+      contextWindow: 200_000,
+      model: 'Fake 模型',
+      estimated: false,
+    };
     let toolIndex = 0;
     for (const step of stepsFor(prompt)) {
       await sleep(stepDelayMs, signal);

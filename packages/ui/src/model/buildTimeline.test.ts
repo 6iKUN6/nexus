@@ -167,7 +167,15 @@ describe('buildTimeline', () => {
       { type: 'run.started', runId: 'r1' },
       { type: 'user.message', messageId: 'm2', text: 'two' },
       { type: 'run.queued', runId: 'r2', messageId: 'm2' },
-      { type: 'usage.updated', runId: 'r1', inputTokens: 10, outputTokens: 20, estimated: false },
+      {
+        type: 'usage.updated',
+        runId: 'r1',
+        inputTokens: 10,
+        outputTokens: 20,
+        contextWindow: null,
+        model: null,
+        estimated: false,
+      },
     );
     const before = buildTimeline(events);
     expect(before.items[1]).toMatchObject({ kind: 'user', queued: true });

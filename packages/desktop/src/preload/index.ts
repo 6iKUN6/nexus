@@ -15,6 +15,16 @@ ipcRenderer.on('nexus:core-port', (event) => {
 
 const THEME_SOURCES = new Set(['system', 'light', 'dark']);
 
+/** Notification requests cross into main, so validate the shape here first (ADR 0021). */
+function asNotice(value: unknown): { title: string; body: string; conversationId: string } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { title, body, conversationId } = value as Record<string, unknown>;
+  if (typeof title !== 'string' || typeof body !== 'string' || typeof conversationId !== 'string')
+    return null;
+  if (!title.trim() || !conversationId) return null;
+  return { title, body, conversationId };
+}
+
 contextBridge.exposeInMainWorld('nexusDesktop', {
   platform: process.platform,
   /** Native folder picker. Resolves with an absolute path, or null if cancelled. */
@@ -29,5 +39,21 @@ contextBridge.exposeInMainWorld('nexusDesktop', {
   /** Reveals a core-produced file in Finder/Explorer. Main validates the path. */
   revealPath(path: string) {
     void ipcRenderer.invoke('nexus:reveal-path', path);
+  },
+  /** Shows an OS notification (ADR 0021); main validates and clips it again. */
+  notify(notice: unknown) {
+    const clean = asNotice(notice);
+    if (clean) void ipcRenderer.invoke('nexus:notify', clean);
+  },
+  /** Click on a notification → callback with the conversation to open (ADR 0021). */
+  onNotificationClick(handler: (conversationId: string) => void): () => void {
+    if (typeof handler !== 'function') return () => {};
+    const listener = (_event: unknown, conversationId: unknown) => {
+      if (typeof conversationId === 'string') handler(conversationId);
+    };
+    ipcRenderer.on('nexus:notification-click', listener);
+    return () => {
+      ipcRenderer.removeListener('nexus:notification-click', listener);
+    };
   },
 });

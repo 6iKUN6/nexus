@@ -7,7 +7,17 @@ import {
   IconSwap,
 } from '@arco-design/web-react/icon';
 import type { Conversation } from '@nexus/protocol';
-import { PERSONAS } from '../model/types';
+import { PERSONAS, type RunSummary } from '../model/types';
+import {
+  contextPercent,
+  contextTone,
+  firstTokenMs,
+  formatRate,
+  formatSeconds,
+  formatTokens,
+  latestUsage,
+  outputRate,
+} from '../model/usage';
 import { AgentAvatar } from '../workspace/AgentAvatar';
 
 type ComposerProps = {
@@ -18,6 +28,8 @@ type ComposerProps = {
   onStop: () => void;
   /** 'delegate' opens the delegation dialog (M3); 'handoff' opens the handoff drawer (M4). */
   onCollaboration: (kind: 'delegate' | 'handoff') => void;
+  /** Runs of the open conversation; the newest usage feeds the context chip (ADR 0023). */
+  runs: RunSummary[];
 };
 
 const busyStates = new Set<Conversation['state']>(['running', 'waiting_user']);
@@ -32,6 +44,17 @@ export function Composer(props: ComposerProps) {
   const persona = PERSONAS[conversation.harnessId];
   const busy = busyStates.has(conversation.state);
   const canSend = props.draft.trim().length > 0;
+  // Context and speed come from whatever the harness last reported; without a
+  // window only the used tokens are shown, never a made-up percentage.
+  const usage = latestUsage(props.runs);
+  const percent = usage ? contextPercent(usage) : null;
+  const tone = contextTone(percent);
+  const latestRun = props.runs.at(-1) ?? null;
+  const rate = latestRun
+    ? outputRate(latestRun, latestRun.outcome === 'running' ? Date.now() : null)
+    : null;
+  const ttft = latestRun ? firstTokenMs(latestRun) : null;
+  const toneClass = tone === 'bad' ? 'text-bad' : tone === 'warn' ? 'text-warn' : 'text-fg-3';
 
   return (
     <div className="shrink-0 px-6 pt-1 pb-4">
@@ -86,6 +109,36 @@ export function Composer(props: ComposerProps) {
               交接
             </Button>
           </Tooltip>
+          {usage && (
+            <Tooltip
+              mini
+              content={
+                <div className="flex flex-col gap-0.5 text-[11px]">
+                  {usage.model && <span>模型：{usage.model}</span>}
+                  <span>
+                    本轮输入：{usage.inputTokens.toLocaleString()} tokens
+                    {usage.estimated ? '（估算）' : ''}
+                  </span>
+                  {usage.contextWindow !== null && (
+                    <span>窗口：{usage.contextWindow.toLocaleString()} tokens</span>
+                  )}
+                  {rate !== null && (
+                    <span>
+                      输出速率：{formatRate(rate)}
+                      {latestRun?.outcome === 'running' ? '（约）' : ''}
+                    </span>
+                  )}
+                  {ttft !== null && <span>首 token：{formatSeconds(ttft)}</span>}
+                </div>
+              }
+            >
+              <span className={`ml-2 min-w-0 shrink truncate text-[11px] ${toneClass}`}>
+                {percent !== null && usage.contextWindow !== null
+                  ? `上下文 ${percent}% · ${formatTokens(usage.inputTokens)} / ${formatTokens(usage.contextWindow)}`
+                  : `已用 ${formatTokens(usage.inputTokens)} tokens`}
+              </span>
+            </Tooltip>
+          )}
           <span className="ml-auto pr-2 text-[11px] text-fg-4">⏎ 发送 · ⇧⏎ 换行</span>
           {busy && (
             <Button size="small" status="danger" icon={<IconRecordStop />} onClick={props.onStop}>

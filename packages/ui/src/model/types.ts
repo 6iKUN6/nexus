@@ -107,6 +107,14 @@ export type RunSummary = {
   outcome: 'running' | 'completed' | 'cancelled' | 'failed' | 'queued';
   inputTokens: number | null;
   outputTokens: number | null;
+  /** Context window of the model, when the harness reports it (ADR 0023). */
+  contextWindow: number | null;
+  /** The model the harness actually used, when it names one. */
+  model: string | null;
+  /** First content token (text or thinking); TTFT = this − startedAt. */
+  firstTokenAt: number | null;
+  /** True when the harness numbers are estimates rather than exact counts. */
+  estimated: boolean;
   /** Wall-clock duration reported by the harness, when available. */
   durationMs: number | null;
 };

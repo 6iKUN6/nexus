@@ -3,6 +3,15 @@ import { IconCopy, IconEdit } from '@arco-design/web-react/icon';
 import type { Conversation, HarnessId, HarnessInfo, McpServerView } from '@nexus/protocol';
 import { useState } from 'react';
 import { PERSONAS, type RunSummary } from '../model/types';
+import {
+  contextPercent,
+  firstTokenMs,
+  formatRate,
+  formatSeconds,
+  formatTokens,
+  latestUsage,
+  outputRate,
+} from '../model/usage';
 import { supportsUserMcp } from '../model/userMcp';
 import { AgentAvatar } from './AgentAvatar';
 
@@ -168,6 +177,16 @@ export function DetailPanel({
     }),
     { input: 0, output: 0 },
   );
+  // Latest turn's prompt tokens, not the cumulative sum: that is what the
+  // next turn has to fit into the window (ADR 0023).
+  const usage = latestUsage(runs);
+  const percent = usage ? contextPercent(usage) : null;
+  const contextText =
+    usage === null
+      ? '—'
+      : percent !== null && usage.contextWindow !== null
+        ? `${percent}% · ${formatTokens(usage.inputTokens)} / ${formatTokens(usage.contextWindow)}`
+        : `已用 ${formatTokens(usage.inputTokens)}`;
   const copy = (text: string) => {
     void navigator.clipboard.writeText(text).then(() => Message.success('已复制'));
   };
@@ -243,6 +262,12 @@ export function DetailPanel({
               ? `输入 ${tokens.input.toLocaleString()} · 输出 ${tokens.output.toLocaleString()}`
               : '—'}
           </dd>
+          <dt className="text-fg-3">模型</dt>
+          <dd className="m-0 truncate text-fg-1" title={usage?.model ?? ''}>
+            {usage?.model ?? '—'}
+          </dd>
+          <dt className="text-fg-3">上下文</dt>
+          <dd className="m-0 text-fg-1">{contextText}</dd>
         </dl>
       </Section>
 
@@ -251,21 +276,33 @@ export function DetailPanel({
           <p className="m-0 text-xs text-fg-3">还没有运行</p>
         ) : (
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
-            {[...runs].reverse().map((run) => (
-              <li key={run.runId} className="flex gap-2 text-xs">
-                <span className="w-[86px] shrink-0 text-fg-3">{clock(run.startedAt)}</span>
-                <span className={OUTCOME[run.outcome].className}>{OUTCOME[run.outcome].text}</span>
-                {run.endedAt && run.startedAt && (
-                  <span className="ml-auto text-fg-3">
-                    {Math.max(
-                      1,
-                      Math.round((run.durationMs ?? run.endedAt - run.startedAt) / 1000),
-                    )}
-                    s
+            {[...runs].reverse().map((run) => {
+              const rate = outputRate(run);
+              const ttft = firstTokenMs(run);
+              return (
+                <li key={run.runId} className="flex flex-wrap items-center gap-x-2 text-xs">
+                  <span className="w-[86px] shrink-0 text-fg-3">{clock(run.startedAt)}</span>
+                  <span className={OUTCOME[run.outcome].className}>
+                    {OUTCOME[run.outcome].text}
                   </span>
-                )}
-              </li>
-            ))}
+                  {ttft !== null && (
+                    <span className="text-[10px] text-fg-4">首字 {formatSeconds(ttft)}</span>
+                  )}
+                  {rate !== null && (
+                    <span className="text-[10px] text-fg-4">{formatRate(rate)}</span>
+                  )}
+                  {run.endedAt && run.startedAt && (
+                    <span className="ml-auto text-fg-3">
+                      {Math.max(
+                        1,
+                        Math.round((run.durationMs ?? run.endedAt - run.startedAt) / 1000),
+                      )}
+                      s
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
         <p className="m-0 mt-2 text-[11px] text-fg-3">

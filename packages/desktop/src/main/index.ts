@@ -6,6 +6,7 @@ import {
   dialog,
   ipcMain,
   MessageChannelMain,
+  Notification,
   nativeTheme,
   session,
   shell,
@@ -48,6 +49,8 @@ app.on('web-contents-created', (_event, contents) => {
 
 let core: UtilityProcess | null = null;
 let quitting = false;
+/** The single app window; notifications need it to focus on click (ADR 0021). */
+let mainWindow: BrowserWindow | null = null;
 
 function startCore(): UtilityProcess {
   const child = utilityProcess.fork(join(__dirname, 'core.js'), [], {
@@ -111,6 +114,10 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
   win.once('ready-to-show', () => win.show());
   // A fresh port on every load, including reloads during development.
   win.webContents.on('did-finish-load', () => connectWindowToCore(win));
@@ -191,6 +198,45 @@ ipcMain.handle('nexus:reveal-path', (event, path: unknown) => {
   const root = app.getPath('userData');
   if (!path.startsWith(root + sep)) return;
   shell.showItemInFolder(path);
+});
+
+// Notifications are user-facing strings; clip them so a rogue title cannot
+// fill the screen (ADR 0021).
+const NOTICE_MAX_LENGTH = 200;
+
+function cleanNotice(
+  value: unknown,
+): { title: string; body: string; conversationId: string } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { title, body, conversationId } = value as Record<string, unknown>;
+  if (typeof title !== 'string' || typeof body !== 'string' || typeof conversationId !== 'string') {
+    return null;
+  }
+  if (!title.trim() || !conversationId) return null;
+  return {
+    title: title.slice(0, NOTICE_MAX_LENGTH),
+    body: body.slice(0, NOTICE_MAX_LENGTH),
+    conversationId,
+  };
+}
+
+ipcMain.handle('nexus:notify', (event, payload: unknown) => {
+  if (!isTrustedSender(event.senderFrame?.url)) return;
+  // Automated UI runs (smoke/perf) disable banners so they cannot steal focus.
+  if (process.env.NEXUS_NOTIFY === '0') return;
+  if (!Notification.isSupported()) return;
+  const notice = cleanNotice(payload);
+  if (!notice) return;
+  const notification = new Notification({ title: notice.title, body: notice.body });
+  notification.on('click', () => {
+    const win = mainWindow;
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    win.webContents.send('nexus:notification-click', notice.conversationId);
+  });
+  notification.show();
 });
 
 app.whenReady().then(() => {

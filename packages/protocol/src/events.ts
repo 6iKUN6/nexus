@@ -60,8 +60,20 @@ export const agentEventSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('usage.updated'),
     ...runRef,
+    /**
+     * Prompt tokens of the latest turn, including cached tokens where the
+     * harness reports them — this is the context the next turn starts from
+     * (ADR 0023), not a per-run billed sum.
+     */
     inputTokens: z.number().int().nonnegative().nullable(),
     outputTokens: z.number().int().nonnegative().nullable(),
+    /**
+     * The model's context window. Null when the harness does not report it;
+     * `default(null)` keeps logs written before ADR 0023 parseable.
+     */
+    contextWindow: z.number().int().positive().nullable().default(null),
+    /** The model the harness actually used, when it names one. */
+    model: z.string().nullable().default(null),
     /** True when the adapter has no exact tokenizer and the numbers are estimates. */
     estimated: z.boolean(),
   }),

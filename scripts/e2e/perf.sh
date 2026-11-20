@@ -24,7 +24,7 @@ ensure_electron() {
 
 launch() {
   ensure_electron || return 1
-  (cd "$ROOT/packages/desktop" && NEXUS_VIBRANCY=0 NEXUS_FAKE_HARNESS=1 NEXUS_USER_DATA_DIR="$NEXUS_E2E_DIR/data" \
+  (cd "$ROOT/packages/desktop" && NEXUS_VIBRANCY=0 NEXUS_FAKE_HARNESS=1 NEXUS_NOTIFY=0 NEXUS_USER_DATA_DIR="$NEXUS_E2E_DIR/data" \
     npx electron-vite dev --remoteDebuggingPort $PORT >>"$NEXUS_E2E_DIR/dev.log" 2>&1 &)
   for _ in {1..60}; do curl -s localhost:$PORT/json 2>/dev/null | grep -q '"page"' && break; sleep 1; done
   if ! curl -s localhost:$PORT/json 2>/dev/null | grep -q '"page"'; then

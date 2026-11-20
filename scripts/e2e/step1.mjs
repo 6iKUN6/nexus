@@ -91,6 +91,9 @@ check(
   '允许后继续执行并完成第一条',
   await ev(`document.body.innerText.includes('你选择了「允许」')`),
 );
+// The fake reports 32k of a 200k window, so the chip must show 16% (ADR 0023).
+await until(`document.body.innerText.includes('上下文 16% · 32k / 200k')`, 'usage chip');
+check('输入框状态条显示上下文占比', true);
 await until(`document.body.innerText.includes('Fake 请求权限')`, 'second run permission', 8000);
 check('排队的第二条自动开始运行', !(await ev(`document.body.innerText.includes('排队中 ·')`)));
 

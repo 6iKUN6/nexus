@@ -114,6 +114,8 @@ describe('codex adapter session', () => {
     expect(events.find((e) => e.type === 'usage.updated')).toMatchObject({
       inputTokens: 26840,
       outputTokens: 6,
+      contextWindow: 258400,
+      model: 'gpt-6-astra',
       estimated: false,
     });
     expect(events.at(-1)).toMatchObject({

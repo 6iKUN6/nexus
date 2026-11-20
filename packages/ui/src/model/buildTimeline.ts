@@ -37,6 +37,10 @@ export function buildTimeline(events: readonly ConversationEvent[]): {
         outcome: 'queued',
         inputTokens: null,
         outputTokens: null,
+        contextWindow: null,
+        model: null,
+        firstTokenAt: null,
+        estimated: false,
         durationMs: null,
       };
       runs.set(runId, summary);
@@ -96,6 +100,8 @@ export function buildTimeline(events: readonly ConversationEvent[]): {
       }
       case 'text.delta': {
         closeThinking(body.runId);
+        const summary = run(body.runId);
+        summary.firstTokenAt ??= at;
         const current = openText.get(body.runId);
         if (current) {
           current.text += body.text;
@@ -116,6 +122,8 @@ export function buildTimeline(events: readonly ConversationEvent[]): {
       case 'thinking.delta': {
         // Sub-agent thinking stays out of the timeline for now.
         if (body.parentToolCallId) break;
+        const summary = run(body.runId);
+        summary.firstTokenAt ??= at;
         const current = openThinking.get(body.runId);
         if (current) {
           current.text += body.text;
@@ -207,6 +215,9 @@ export function buildTimeline(events: readonly ConversationEvent[]): {
         const summary = run(body.runId);
         summary.inputTokens = body.inputTokens;
         summary.outputTokens = body.outputTokens;
+        summary.contextWindow = body.contextWindow;
+        summary.model = body.model;
+        summary.estimated = body.estimated;
         break;
       }
       case 'run.completed':

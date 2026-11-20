@@ -33,8 +33,15 @@ describe('mapSdkMessage (recorded fixtures)', () => {
 
     const text = events.flatMap((e) => (e.type === 'text.delta' ? [e.text] : [])).join('');
     expect(text).toContain('NEXUS-PROBE-LINE-1');
+    // The prompt side includes cache reads/writes (input_tokens alone was 4).
     expect(events).toContainEqual(
-      expect.objectContaining({ type: 'usage.updated', estimated: false }),
+      expect.objectContaining({
+        type: 'usage.updated',
+        inputTokens: expect.any(Number),
+        contextWindow: 1_000_000,
+        model: 'claude-opus-5-5',
+        estimated: false,
+      }),
     );
   });
 

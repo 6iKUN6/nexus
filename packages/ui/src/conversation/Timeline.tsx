@@ -22,6 +22,8 @@ type TimelineProps = {
   onTaskRespond: (taskId: string, action: 'accept' | 'request_changes', feedback?: string) => void;
   /** An agent asked for a handoff (D14); the user still confirms it. */
   onRequestHandoff: (toHarnessId: HarnessId) => void;
+  /** Opens the handoff dialog as the recovery path for a context overflow (ADR 0022). */
+  onOpenHandoff: (() => void) | null;
   /** Delivery states keyed by message id (D15); empty until loaded. */
   messageStates: Record<string, MessageRecord>;
   onResendMessage: (messageId: string) => void;
@@ -51,6 +53,7 @@ export function Timeline({
   onOpenConversation,
   onTaskRespond,
   onRequestHandoff,
+  onOpenHandoff,
   messageStates,
   onResendMessage,
   onLoadEvidence,
@@ -159,6 +162,7 @@ export function Timeline({
                     onOpenConversation={onOpenConversation}
                     onTaskRespond={onTaskRespond}
                     onRequestHandoff={onRequestHandoff}
+                    onOpenHandoff={onOpenHandoff}
                     messageStates={messageStates}
                     onResendMessage={onResendMessage}
                     onLoadEvidence={onLoadEvidence}
@@ -211,6 +215,7 @@ function TimelineRow({
   onOpenConversation,
   onTaskRespond,
   onRequestHandoff,
+  onOpenHandoff,
   messageStates,
   onResendMessage,
   onLoadEvidence,
@@ -224,6 +229,7 @@ function TimelineRow({
   onOpenConversation: TimelineProps['onOpenConversation'];
   onTaskRespond: TimelineProps['onTaskRespond'];
   onRequestHandoff: TimelineProps['onRequestHandoff'];
+  onOpenHandoff: TimelineProps['onOpenHandoff'];
   messageStates: TimelineProps['messageStates'];
   onResendMessage: TimelineProps['onResendMessage'];
   onLoadEvidence: TimelineProps['onLoadEvidence'];
@@ -285,7 +291,9 @@ function TimelineRow({
               onRespond={(o) => onPermission(item.requestId, o)}
             />
           )}
-          {item.kind === 'failure' && <FailureCard item={item} onRetry={onRetry} />}
+          {item.kind === 'failure' && (
+            <FailureCard item={item} onRetry={onRetry} onOpenHandoff={onOpenHandoff} />
+          )}
           {item.kind === 'delegation' && (
             <DelegationCard
               item={item}

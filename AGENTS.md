@@ -46,7 +46,7 @@ packages/
 probes/            M0 throwaway scripts that record real harness behaviour. Not shipped.
 ```
 
-Runtime: `renderer ──MessagePort (JSON-RPC)──▶ core (utilityProcess) ──spawn──▶ harness CLIs`. Main creates the channel and is not involved after that. Main only handles windows and the directory picker; a tray and notifications are not implemented yet.
+Runtime: `renderer ──MessagePort (JSON-RPC)──▶ core (utilityProcess) ──spawn──▶ harness CLIs`. Main creates the channel and is not involved after that. Main only handles windows, the directory picker, native theme and OS notifications (ADR 0021); a tray is not implemented yet.
 
 Data flow (ADR 0005): core appends every event to a per-conversation log (monotonic `seq`) and pushes it as a notification. The UI's `CoreStore` mirrors it, dedupes by seq and refills gaps, and `buildTimeline(events)` derives everything on screen. **Never put derived UI state into core events, and never mutate history.** Append a new event instead.
 
@@ -90,6 +90,8 @@ Need something across a boundary? Add an RPC method to `protocol/src/rpc.ts` (sc
 - Delegation is live (M3, ADR 0008): `DelegateDialog` → `task.delegate`, progress folded into a `DelegationCard`.
 - Agent-initiated collaboration (D14, ADR 0016) renders as its own cards: `agent.message` (方向 out/in) and `handoff.requested` (button opens the prefilled handoff dialog; the user still confirms). They are not chat bubbles.
 - Handoff is live (M4, ADR 0011): `HandoffDialog` → `handoff.prepare` (stops and **verifies** the source, freezes a context package) → `handoff.commit` (CAS on `ownerVersion`). Prompts typed during the review queue and run under the receiver. Never commit a handoff whose source stop was not confirmed.
+- Usage indicators (ADR 0023): the composer chip and the detail panel read the latest `usage.updated` (model, context window, prompt tokens); without a reported window show used tokens only, never a guessed percentage. TTFT and tok/s are derived in the UI from event timestamps (`run.started` → first delta, output phase for rate), not stored.
+- OS notifications (ADR 0021): `conversationNotices` (`packages/ui/src/model/notifications.ts`) decides from conversation state transitions (waiting for the user / completed / failed); nothing notifies while the window is focused on that conversation, and clicking a notification opens it. `NEXUS_NOTIFY=0` silences them for automated UI runs.
 - Goal and handoff prefill (D22, ADR 0015): `Conversation.goal` is optional and never a task classification; `handoff.suggest` derives goal (explicit → first user message → title) and next action from the log, zero model calls. The dialog prefills, the user still reviews; `conversation.configure` edits goal and fallback harness.
 
 ## Harness adapters & processes
@@ -110,7 +112,7 @@ Need something across a boundary? Add an RPC method to `protocol/src/rpc.ts` (sc
 
 ## Security
 
-- The renderer is sandboxed (`contextIsolation`, `sandbox`, no `nodeIntegration`). The preload hands over the core port and exposes `platform` and `setTheme` (ADR 0004). Add nothing else without an ADR. Main validates every IPC sender with `isAppUrl` and whitelists the arguments.
+- The renderer is sandboxed (`contextIsolation`, `sandbox`, no `nodeIntegration`). The preload hands over the core port and exposes `platform`, `setTheme`, the folder picker, `revealPath` and OS notifications (ADR 0004/0021). Add nothing else without an ADR. Main validates every IPC sender with `isAppUrl` and whitelists the arguments.
 - The window may only navigate to the app itself (reloads and HMR are allowed). Everything else is blocked, and external https links open in the browser. The preview pane's `<webview>` (ADR 0014) may only load localhost URLs; that whitelist lives in `normalizeLocalUrl` (protocol), shared by the UI check and the main-process guest guard.
 - Core does not listen on any network port. The collaboration socket (D14) lives in the user's directory with mode 0600, requires a per-session token that is never persisted, and only exposes the five tools to the conversation that owns the token.
 - Never log, persist or export secrets (`.env`, API keys, tokens). Diagnostic exports exclude them by default.
