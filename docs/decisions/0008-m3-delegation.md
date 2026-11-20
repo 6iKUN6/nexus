@@ -33,6 +33,6 @@ M3 要做委派（开发落地计划路径 B）：用户把一部分工作交给
 
 ## 后果
 
-- protocol 新增 `task.ts`、两个 core 事件、四个 RPC 方法（task.delegate/list/inbox/respond）——协议变更按约定需要两位开发者确认。
+- protocol 新增 `task.ts`、两个 core 事件、四个 RPC 方法（task.delegate/list/inbox/respond）。
 - 无 MCP Server、无 nexus-helper：D14 后移，届时子任务的"提交结果"可以替换为显式工具调用，但用户发起的骨架（任务表、状态机、卡片、验收流）保持不变。
 - 测试：TaskService 5 个集成测试（经 createCore + 假适配器，含重启核对）；e2e 覆盖委派→子会话权限→待验收→验收通过全流程。

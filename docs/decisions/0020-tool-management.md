@@ -1,6 +1,6 @@
 # 0020 工具与拓展管理（D23）
 
-日期：2026-11-16。状态：已接受。范围经两位开发者确认：MCP 管理 + Claude 注入、pi 拓展列表 + 装卸、pi bridge 原生协作工具、Codex 注入 probe（单独确认配额）。
+日期：2026-11-16。状态：已接受。范围：MCP 管理 + Claude 注入、pi 拓展列表 + 装卸、pi bridge 原生协作工具、Codex 注入 probe（单独确认配额）。
 
 ## 背景
 
@@ -40,6 +40,6 @@ adapter 据此在 `thread/start`/`thread/resume` 注入 `nexus`（协作 helper�
 ## 后果
 
 - 用户在 Agents 视图管理 MCP server 和 pi 拓展；会话详情面板勾选本会话启用的 MCP server。
-- protocol 新增 `mcpServerConfigSchema` 与 `mcp.list/upsert/remove`、`pi.extension.list/install/remove`；`Conversation` 增 `enabledMcpIds`——已获两位开发者同意（本 ADR）。
+- protocol 新增 `mcpServerConfigSchema` 与 `mcp.list/upsert/remove`、`pi.extension.list/install/remove`；`Conversation` 增 `enabledMcpIds`（本 ADR）。
 - 用户的 MCP server 是任意本地命令：UI 明示"server 进程以会话权限运行"，沿用 harness 纯血原则（只做增量注入，不代理不拦截）。
 - Codex 的 MCP 工具调用每次都要用户在权限卡片上确认（codex 的 persist 响应形状未验证）；这是 codex 的默认安全姿态，与 Nexus 的权限模型一致。

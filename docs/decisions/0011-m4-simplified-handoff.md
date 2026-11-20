@@ -38,7 +38,7 @@
 
 ## 后果
 
-- protocol 变更（按约定需两位开发者确认）：`handoff.ts`、`Conversation.ownerVersion`、core 事件 `handoff`、三个 RPC（handoff.prepare/commit/cancel）。
+- protocol 变更：`handoff.ts`、`Conversation.ownerVersion`、core 事件 `handoff`、三个 RPC（handoff.prepare/commit/cancel）。
 - 迁移 v4：`conversations.owner_version`、`handoffs` 表（包以 JSON 冻结存储，后续 schema 变化不得改写历史包）。
 - 测试：HandoffService 7 个集成测试（准备/提交、无法确认停止时阻止、版本冲突、评审期间排队、取消、重启前/后崩溃两种恢复）、Store 2 个、ConversationService 2 个、buildTimeline 1 个；e2e 增加准备→评审→取消→继续发送。
 - 已知限制：交接不迁移 harness 私有会话历史（精简交接本来就是如此）；直接模式（非 worktree）同样允许交接，但此时隔离只靠"原进程已停止"。

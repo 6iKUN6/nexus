@@ -128,7 +128,6 @@ Need something across a boundary? Add an RPC method to `protocol/src/rpc.ts` (sc
 ## Workflow
 
 - One concern per change. Keep diffs small enough to review.
-- **Changing `packages/protocol` needs agreement from both developers.** It is the contract between every layer.
 - Write significant decisions as an ADR: `docs/decisions/NNNN-title.md` (context, decision, consequences, all short).
 - Commit messages use Conventional Commits: `feat(core): …`, `fix(ui): …`, `docs: …`, `chore: …`, `test: …`, `refactor: …`.
 - Probes: `help` is free. **Every other scenario spends the developer's model quota, so ask before running them.**
