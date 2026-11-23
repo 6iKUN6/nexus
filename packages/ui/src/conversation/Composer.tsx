@@ -74,6 +74,29 @@ export function Composer(props: ComposerProps) {
           {busy && <span className="ml-auto shrink-0 text-warn">运行中 · 新消息会排队发送</span>}
         </div>
 
+        {/* Proactive relief (ADR 0024): past 80% of the window, waiting for the
+            overflow error is worse than moving work early. The hint is derived
+            from the same tone thresholds as the chip and stays advisory. */}
+        {tone !== null && percent !== null && (
+          <div
+            className={`mx-3 mt-1 flex items-center gap-1 rounded-md px-2 py-1 text-[11px] ${
+              tone === 'bad' ? 'bg-bad-soft text-bad' : 'bg-warn-soft text-warn'
+            }`}
+          >
+            <span className="min-w-0 flex-1 leading-snug">
+              {tone === 'bad'
+                ? `上下文已用 ${percent}%，随时可能触达模型上限导致运行失败。建议立即交接或委派，在新的上下文中继续。`
+                : `上下文已用 ${percent}%，继续对话在接近模型上限。可以把后续工作交接出去，或把新任务委派给子会话。`}
+            </span>
+            <Button size="mini" type="text" onClick={() => props.onCollaboration('handoff')}>
+              交接
+            </Button>
+            <Button size="mini" type="text" onClick={() => props.onCollaboration('delegate')}>
+              委派
+            </Button>
+          </div>
+        )}
+
         <Input.TextArea
           value={props.draft}
           onChange={props.onDraftChange}
