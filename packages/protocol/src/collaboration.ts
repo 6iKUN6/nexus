@@ -52,6 +52,19 @@ export const collaborationTools = {
     params: z.object({ url: z.string().min(1).max(500) }),
     result: z.object({ recorded: z.literal(true) }),
   },
+  context_status: {
+    description: "Check how full this conversation's model context window is.",
+    params: z.object({}),
+    result: z.object({
+      model: z.string().nullable(),
+      /** Prompt tokens of the latest turn (same source as usage.updated, ADR 0023). */
+      inputTokens: z.number().nullable(),
+      contextWindow: z.number().nullable(),
+      /** 0–100; null while the harness never reported a window — never guessed. */
+      percentUsed: z.number().nullable(),
+      estimated: z.boolean(),
+    }),
+  },
   read_task_context: {
     description: 'Read the task this conversation belongs to.',
     params: z.object({}),

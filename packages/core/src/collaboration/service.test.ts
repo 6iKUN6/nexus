@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeAdapter } from '@nexus/adapter-fake';
-import type { Conversation, ConversationEvent, Task } from '@nexus/protocol';
+import type { Conversation, ConversationEvent, ConversationEventBody, Task } from '@nexus/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ConversationService } from '../conversations/conversationService';
 import { MessageService } from '../messaging/messageService';
@@ -192,6 +192,48 @@ describe('CollaborationService', () => {
     await expect(
       collab.handlers.report_result(childConversation.id, { summary: '再来一次', blocked: false }),
     ).rejects.toMatchObject({ code: 4012 });
+  });
+
+  it('reports context usage from the newest usage events, merged across events', async () => {
+    const { conversations, store, collab, cwd } = setup();
+    const conversation = await parentWithGoal(conversations, cwd);
+    expect(await collab.handlers.context_status(conversation.id, {})).toEqual({
+      model: null,
+      inputTokens: null,
+      contextWindow: null,
+      percentUsed: null,
+      estimated: false,
+    });
+
+    const append = (body: ConversationEventBody) =>
+      store.appendEvent(conversation.id, body, {}, Date.now());
+    // Claude reports the window on the result event, not per turn (ADR 0023):
+    // the newest prompt tokens and the newest window arrive in different events.
+    append({
+      type: 'usage.updated',
+      runId: 'run-1',
+      inputTokens: 120_000,
+      outputTokens: 300,
+      contextWindow: 200_000,
+      model: 'claude-opus-5-5',
+      estimated: false,
+    });
+    append({
+      type: 'usage.updated',
+      runId: 'run-2',
+      inputTokens: 150_000,
+      outputTokens: 500,
+      contextWindow: null,
+      model: null,
+      estimated: true,
+    });
+    expect(await collab.handlers.context_status(conversation.id, {})).toEqual({
+      model: 'claude-opus-5-5',
+      inputTokens: 150_000,
+      contextWindow: 200_000,
+      percentUsed: 75,
+      estimated: true,
+    });
   });
 
   it('records preview requests for local and remote http urls, rejects other schemes', async () => {

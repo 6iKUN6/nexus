@@ -64,6 +64,10 @@ export class CollaborationService {
       return { recorded: true as const };
     },
 
+    context_status: async (conversationId) => {
+      return this.contextStatus(conversationId);
+    },
+
     read_task_context: async (conversationId) => {
       const conversation = this.deps.conversations.get(conversationId);
       return this.context(conversation);
@@ -158,6 +162,37 @@ export class CollaborationService {
         summary: child.resultSummary,
       })),
     };
+  }
+
+  /**
+   * Usage mirrors what the composer chip shows (ADR 0023): the newest prompt
+   * tokens and the newest reported window/model, which can arrive in separate
+   * events (Claude reports the window on the result, not per turn).
+   */
+  private contextStatus(conversationId: string) {
+    const events = this.deps.conversations.events(conversationId, 0);
+    let model: string | null = null;
+    let inputTokens: number | null = null;
+    let contextWindow: number | null = null;
+    let estimated = false;
+    for (let index = events.length - 1; index >= 0; index--) {
+      const body = events[index]?.body;
+      if (body?.type !== 'usage.updated') continue;
+      if (inputTokens === null && body.inputTokens !== null) {
+        inputTokens = body.inputTokens;
+        estimated = body.estimated;
+      }
+      if (contextWindow === null && body.contextWindow !== null) {
+        contextWindow = body.contextWindow;
+      }
+      if (model === null && body.model !== null) model = body.model;
+      if (inputTokens !== null && contextWindow !== null && model !== null) break;
+    }
+    const percentUsed =
+      inputTokens !== null && contextWindow !== null
+        ? Math.round((inputTokens / contextWindow) * 100)
+        : null;
+    return { model, inputTokens, contextWindow, percentUsed, estimated };
   }
 
   private requireParentTask(conversationId: string): Task {

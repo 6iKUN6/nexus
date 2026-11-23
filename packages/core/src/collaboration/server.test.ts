@@ -73,6 +73,13 @@ function setup(handlers?: Partial<Record<CollaborationTool, CollabHandler>>, max
     report_result: async () => ({ taskId: 'task-1', status: 'review' }),
     request_handoff: async () => ({ recorded: true }),
     open_preview: async () => ({ recorded: true }),
+    context_status: async () => ({
+      model: null,
+      inputTokens: null,
+      contextWindow: null,
+      percentUsed: null,
+      estimated: false,
+    }),
   };
   const server = startCollaborationServer({
     socketPath,
