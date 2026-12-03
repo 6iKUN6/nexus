@@ -1,6 +1,20 @@
 # 分发：签名与公证（macOS）
 
-v0.2 内测暂缓签名（2026-11-18 决定）：`pnpm pack:mac` 产出未签名 `.app`，首次打开用「右键 → 打开」。本文是证书到位后的操作手册。
+v0.2 内测暂缓签名（2026-11-18 决定）：`pnpm pack:mac` 产出未签名 `.app`，首次打开用「右键 → 打开」。本文前半是内测安装指南，后半是证书到位后的签名公证手册。
+
+## 内测安装指南（未签名包）
+
+构建：`pnpm pack:dmg` → `packages/desktop/release/Nexus-<版本>-arm64.dmg`。
+
+发给内测用户的步骤：
+
+1. 双击 dmg，把 **Nexus.app** 拖进 Applications。
+2. 首次打开：在 Applications 里**右键 Nexus → 打开**，在 Gatekeeper 对话框里再点「打开」。
+   （未签名应用双击会被拦，这是预期行为；只需要这一次。）
+3. Nexus 不自带任何 Agent CLI：Claude Code / Codex / pi 需要各自提前装好并完成登录，
+   新会话对话框会如实标出未安装或不可用的一项及原因。
+
+系统要求：macOS（Apple Silicon）。已知限制见 `docs/acceptance/v0.2-验收报告.md` 的「已知限制」一节。
 
 ## 前提
 

@@ -9,6 +9,7 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "pack:dir": "electron-vite build && electron-builder --mac --dir",
+    "pack:dmg": "electron-vite build && electron-builder --mac dmg",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json"
   },
   "devDependencies": {

@@ -20,6 +20,7 @@ pnpm lint:fix         # Biome autofix + format
 pnpm test:watch       # Vitest watch mode
 pnpm build            # build desktop bundles into packages/desktop/out
 pnpm pack:mac         # unsigned .app in packages/desktop/release (signing comes in M5)
+pnpm pack:dmg         # unsigned .dmg for beta testers (Gatekeeper: right-click → 打开)
 pnpm brand            # regenerate app icon (.icns/.png) + favicon from assets/logos (commit the output)
 pnpm probe            # M0 capability probes; the default `help` scenario is free (see probes/README.md)
 ```

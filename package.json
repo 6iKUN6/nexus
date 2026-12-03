@@ -15,6 +15,7 @@
     "dev": "pnpm --filter @nexus/desktop dev",
     "build": "pnpm --filter @nexus/desktop build",
     "pack:mac": "pnpm --filter @nexus/desktop pack:dir",
+    "pack:dmg": "pnpm --filter @nexus/desktop pack:dmg",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "typecheck": "pnpm -r --parallel typecheck && tsc -p scripts/tsconfig.json",
