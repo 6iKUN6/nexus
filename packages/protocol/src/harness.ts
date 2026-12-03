@@ -35,6 +35,16 @@ export const harnessInfoSchema = z.object({
   auth: authStatusSchema,
   /** Human-readable reason when detection partially failed (e.g. version command timed out). */
   problem: z.string().nullable(),
+  /**
+   * CLI version the contract tests / probes verified, from the core catalog.
+   * The UI compares it with `version` and flags drift; null when nothing is pinned.
+   */
+  verifiedVersion: z.string().nullable(),
+  /**
+   * Suggested install/upgrade command for the user to copy and run themselves.
+   * Nexus never installs harnesses on its own; null when no command is known.
+   */
+  installCommand: z.string().nullable(),
   /** Nexus has an adapter for it, so conversations can be created. */
   chatSupported: z.boolean(),
   /** Adapter-reported capabilities and known gaps; absent when no adapter exists. */

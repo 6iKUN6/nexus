@@ -53,6 +53,8 @@ const okHandlers: RpcHandlers = {
             version: '1.0.0',
             auth: 'unknown',
             problem: null,
+            verifiedVersion: null,
+            installCommand: null,
             chatSupported: false,
           },
         ]

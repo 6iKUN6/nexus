@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type DetectDeps, detectHarnesses, parseVersion } from './detect';
+import { HARNESS_CATALOG } from './catalog';
+import { type DetectDeps, describeRunProblem, detectHarnesses, parseVersion } from './detect';
 
 function deps(files: Record<string, string | Error>, pathValue = '/first:/second'): DetectDeps {
   return {
@@ -39,6 +40,9 @@ describe('harness detection', () => {
       problem: null,
     });
     expect(byId.codex?.version).toBe('0.154.0');
+    // The catalog's verified version and install command travel with detection.
+    expect(byId['claude-code']?.verifiedVersion).toBe('2.1.319');
+    expect(byId['claude-code']?.installCommand).toContain('claude-code');
     expect(byId.pi).toMatchObject({ installed: true, version: null });
     expect(byId.pi?.problem).toContain('EACCES');
     expect(byId.dsh).toMatchObject({ installed: false, executablePath: null, problem: null });
@@ -54,5 +58,23 @@ describe('harness detection', () => {
     const dsh = result.find((h) => h.id === 'dsh');
     expect(dsh).toMatchObject({ installed: true, version: null });
     expect(dsh?.problem).toContain('DeepSeek Harness');
+  });
+});
+
+describe('describeRunProblem', () => {
+  const def = HARNESS_CATALOG.find((d) => d.id === 'claude-code');
+  if (!def) throw new Error('claude-code definition missing');
+
+  it('explains common failure modes in plain language', () => {
+    expect(describeRunProblem(def, new Error('spawn claude EACCES'))).toContain('缺少执行权限');
+    expect(describeRunProblem(def, new Error('spawn claude ENOENT'))).toContain('Node.js');
+    expect(describeRunProblem(def, new Error('timed out after 10s'))).toContain('超时');
+    expect(describeRunProblem(def, new Error('Bad CPU type in executable'))).toContain('架构');
+  });
+
+  it('keeps the raw reason for unknown failures', () => {
+    const text = describeRunProblem(def, new Error('exit code 1: SyntaxError: Unexpected token'));
+    expect(text).toContain('失败');
+    expect(text).toContain('SyntaxError');
   });
 });

@@ -17,6 +17,8 @@ const pi: HarnessInfo = {
   version: '0.84.2',
   auth: 'unknown',
   problem: null,
+  verifiedVersion: null,
+  installCommand: null,
   chatSupported: false,
 };
 

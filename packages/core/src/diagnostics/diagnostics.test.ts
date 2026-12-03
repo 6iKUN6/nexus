@@ -49,6 +49,8 @@ const harness: HarnessInfo = {
   version: '1.0.0',
   auth: 'authenticated',
   problem: null,
+  verifiedVersion: null,
+  installCommand: null,
   chatSupported: true,
 };
 

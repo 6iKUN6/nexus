@@ -6,6 +6,8 @@
 
 ## 测试版本
 
+运行时对照以 `packages/core/src/harness/catalog.ts` 的 `verifiedVersion` 为准；更新钉子时两处一起改。
+
 | Harness | 版本 | 第一轮接入方式 | 适配器目标接入方式 |
 |---|---|---|---|
 | Claude Code | 2.1.319 | `claude -p --output-format stream-json --include-partial-messages` | Claude Agent SDK（可由宿主应答权限） |

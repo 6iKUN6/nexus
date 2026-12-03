@@ -1,5 +1,11 @@
-import { Button, Modal } from '@arco-design/web-react';
-import { IconDown, IconRobot, IconSkin, IconThunderbolt } from '@arco-design/web-react/icon';
+import { Button, Message, Modal } from '@arco-design/web-react';
+import {
+  IconCopy,
+  IconDown,
+  IconRobot,
+  IconSkin,
+  IconThunderbolt,
+} from '@arco-design/web-react/icon';
 import type {
   Conversation,
   HarnessCapabilities,
@@ -10,6 +16,7 @@ import type {
 } from '@nexus/protocol';
 import { useState } from 'react';
 import { PERSONAS } from '../model/types';
+import { checkVersion } from '../model/versionCheck';
 import type { ThemePreference } from '../theme/themePreference';
 import { AgentAvatar } from './AgentAvatar';
 import { McpServersSection } from './McpServersSection';
@@ -196,6 +203,15 @@ function HarnessCard({
   onPiInstall: (source: string) => Promise<void>;
   onPiRemove: (source: string) => Promise<void>;
 }) {
+  // Installed version vs the version the contract tests / probes verified.
+  const check = checkVersion(h.version, h.verifiedVersion);
+  const copyInstallCommand = () => {
+    if (!h.installCommand) return;
+    // Copy-only: Nexus never installs or upgrades harnesses by itself.
+    void navigator.clipboard.writeText(h.installCommand).then(() => {
+      Message.success('已复制安装命令，请在终端里执行');
+    });
+  };
   return (
     <section className={expanded ? 'col-span-2' : ''}>
       {/* One continuous card: the header toggles, the body hangs off it with
@@ -218,6 +234,12 @@ function HarnessCard({
               </span>
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1 text-[11px] font-normal text-fg-3">
+              {check.kind === 'newer' && (
+                <span className="rounded bg-warn-soft px-1 py-px text-warn">未验证组合</span>
+              )}
+              {check.kind === 'older' && (
+                <span className="rounded bg-warn-soft px-1 py-px text-warn">版本过旧</span>
+              )}
               {owned.length > 0 && `${owned.length} 个会话`}
               <IconDown className={`transition-transform ${expanded ? 'rotate-180' : ''}`} />
             </span>
@@ -226,6 +248,39 @@ function HarnessCard({
         {expanded && (
           <div className="border-t border-line-1 px-2.5 py-2.5">
             <dl className="m-0 grid grid-cols-[52px_1fr] gap-x-2 gap-y-1 text-[11px]">
+              {check.kind !== 'none' && (
+                <>
+                  <dt className="text-fg-3">版本验证</dt>
+                  <dd className="m-0">
+                    {check.kind === 'match' ? (
+                      <span className="text-ok">与契约测试版本 {check.tested} 一致</span>
+                    ) : (
+                      <span className="text-warn">
+                        {check.kind === 'newer'
+                          ? `未验证组合：当前 ${h.version ?? ''}，契约测试覆盖到 ${check.tested}`
+                          : `版本过旧：当前 ${h.version ?? ''}，契约测试版本为 ${check.tested}`}
+                      </span>
+                    )}
+                  </dd>
+                </>
+              )}
+              {(!h.installed || check.kind === 'older') && h.installCommand && (
+                <>
+                  <dt className="text-fg-3">安装命令</dt>
+                  <dd className="m-0 flex items-center gap-1.5">
+                    <code className="nx-selectable truncate font-mono text-fg-2">
+                      {h.installCommand}
+                    </code>
+                    <Button
+                      size="mini"
+                      type="text"
+                      icon={<IconCopy />}
+                      aria-label={`复制 ${PERSONAS[h.id].name} 安装命令`}
+                      onClick={copyInstallCommand}
+                    />
+                  </dd>
+                </>
+              )}
               {h.executablePath && (
                 <>
                   <dt className="text-fg-3">路径</dt>

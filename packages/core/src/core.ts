@@ -85,6 +85,8 @@ const FAKE_HARNESS: HarnessInfo = {
   version: '0.0.0',
   auth: 'authenticated',
   problem: null,
+  verifiedVersion: null,
+  installCommand: null,
   chatSupported: true,
 };
 
