@@ -33,7 +33,9 @@ export function StatusIcon({ state }: { state: RunState }) {
 export function StatusLabel({ state }: { state: RunState }) {
   const { text, className } = LABELS[state];
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${className}`}
+    >
       <StatusIcon state={state} />
       {text}
     </span>

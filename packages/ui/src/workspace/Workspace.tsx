@@ -21,10 +21,9 @@ import type { CoreSnapshot, CoreStore } from '../model/coreStore';
 import { type ConversationNotice, conversationNotices } from '../model/notifications';
 import {
   CHAT_MIN,
+  computePanelLayout,
   DETAIL_DEFAULT,
-  DETAIL_OVERLAY_WIDTH,
   DETAIL_RANGE,
-  detailNeedsOverlay,
   PREVIEW_DEFAULT,
   PREVIEW_RANGE,
   panelMaxWidth,
@@ -126,9 +125,9 @@ export function Workspace({
   }, [ready, byId, setUi]);
 
   // Three-column layout budget: the chat column keeps its readable width and
-  // both side panels are user-resizable. When the row can't fit chat + the
-  // panels at their current widths, the detail inspector degrades to a
-  // slide-over instead of squeezing anything.
+  // both side panels are user-resizable. Panels shrink toward their minimum
+  // before either degrades to a slide-over, and a slide-over floats above the
+  // timeline only — never over the composer, so 发送 stays clickable.
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
   // The row only exists while a conversation is open, so the observer must
@@ -148,18 +147,23 @@ export function Workspace({
       window.removeEventListener('resize', update);
     };
   }, [hasActive]);
-  const detailOverlay =
-    rowWidth > 0 && detailNeedsOverlay(rowWidth, ui.detailWidth, ui.previewWidth, ui.previewOpen);
+  const panels = computePanelLayout({
+    rowWidth,
+    detailOpen: ui.detailOpen,
+    detailWidth: ui.detailWidth,
+    previewOpen: ui.previewOpen,
+    previewWidth: ui.previewWidth,
+  });
   // A drag may never push the chat column below its minimum; whatever space
-  // the other open panel needs is reserved first.
+  // the other open panel takes is reserved first.
   const detailMax = panelMaxWidth(
     rowWidth,
-    CHAT_MIN + (ui.previewOpen ? ui.previewWidth : 0),
+    CHAT_MIN + (panels.preview.mode === 'inline' ? panels.preview.width : 0),
     DETAIL_RANGE,
   );
   const previewMax = panelMaxWidth(
     rowWidth,
-    CHAT_MIN + (ui.detailOpen && !detailOverlay ? ui.detailWidth : 0),
+    CHAT_MIN + (panels.detail.mode === 'inline' ? panels.detail.width : 0),
     PREVIEW_RANGE,
   );
 
@@ -466,45 +470,96 @@ export function Workspace({
                   」委派的子任务 · 点击查看委派会话 →
                 </button>
               )}
-              <Timeline
-                conversationId={active.id}
-                agent={active.harnessId}
-                items={timeline?.items ?? null}
-                revision={events?.length ?? 0}
-                onPermission={respond}
-                onRetry={retry}
-                onOpenConversation={open}
-                onTaskRespond={respondToTask}
-                messageStates={messageStates}
-                onLoadEvidence={(taskId) =>
-                  store.taskEvidence(taskId).then(({ evidence }) => evidence)
-                }
-                onResendMessage={(messageId) => {
-                  if (!active) return;
-                  void store
-                    .resendMessage(messageId)
-                    .then(() => store.listMessages(active.id))
-                    .then(({ messages }) => setAgentMessages(messages))
-                    .catch(reportError);
-                }}
-                onOpenHandoff={openHandoff}
-                onRequestHandoff={(toHarnessId) => {
-                  // The agent asked first; suggestHandoff still fills goal and
-                  // next action, but the agent's target wins over the derived one.
-                  store
-                    .suggestHandoff(active.id)
-                    .then((s) => setHandoffSuggestion({ ...s, toHarnessId }))
-                    .catch(() => setHandoffSuggestion({ goal: '', nextAction: '', toHarnessId }))
-                    .finally(() => setCollaboration('handoff'));
-                }}
-                onOpenLocalUrl={(url) =>
-                  setUi((s) => ({
-                    ...s,
-                    previewOpen: true,
-                    previewUrls: { ...s.previewUrls, [active.id]: url },
-                  }))
-                }
-              />
+              {/* Panels that no longer fit inline float over the timeline
+                  only (never the composer), so every control stays clickable. */}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <Timeline
+                  conversationId={active.id}
+                  agent={active.harnessId}
+                  items={timeline?.items ?? null}
+                  revision={events?.length ?? 0}
+                  onPermission={respond}
+                  onRetry={retry}
+                  onOpenConversation={open}
+                  onTaskRespond={respondToTask}
+                  messageStates={messageStates}
+                  onLoadEvidence={(taskId) =>
+                    store.taskEvidence(taskId).then(({ evidence }) => evidence)
+                  }
+                  onResendMessage={(messageId) => {
+                    if (!active) return;
+                    void store
+                      .resendMessage(messageId)
+                      .then(() => store.listMessages(active.id))
+                      .then(({ messages }) => setAgentMessages(messages))
+                      .catch(reportError);
+                  }}
+                  onOpenHandoff={openHandoff}
+                  onRequestHandoff={(toHarnessId) => {
+                    // The agent asked first; suggestHandoff still fills goal and
+                    // next action, but the agent's target wins over the derived one.
+                    store
+                      .suggestHandoff(active.id)
+                      .then((s) => setHandoffSuggestion({ ...s, toHarnessId }))
+                      .catch(() => setHandoffSuggestion({ goal: '', nextAction: '', toHarnessId }))
+                      .finally(() => setCollaboration('handoff'));
+                  }}
+                  onOpenLocalUrl={(url) =>
+                    setUi((s) => ({
+                      ...s,
+                      previewOpen: true,
+                      previewUrls: { ...s.previewUrls, [active.id]: url },
+                    }))
+                  }
+                />
+                {panels.preview.mode === 'overlay' && (
+                  <div
+                    className="nx-panel-in absolute inset-y-0 right-0 z-10 flex flex-col border-l border-line-2 bg-surface-1 shadow-mac"
+                    style={{ width: panels.preview.width }}
+                  >
+                    <PreviewPanel
+                      url={ui.previewUrls[active.id] ?? ''}
+                      supportsWebview={webPreview}
+                      onUrlChange={(url) =>
+                        setUi((s) => ({
+                          ...s,
+                          previewUrls: { ...s.previewUrls, [active.id]: url },
+                        }))
+                      }
+                      onClose={() => setUi((s) => ({ ...s, previewOpen: false }))}
+                    />
+                  </div>
+                )}
+                {panels.detail.mode === 'overlay' && (
+                  // Not enough room for three columns: the inspector degrades
+                  // to a slide-over instead of squeezing the chat column.
+                  <div
+                    className="nx-panel-in absolute inset-y-0 right-0 z-20 flex flex-col border-l border-line-2 bg-surface-1 shadow-mac"
+                    style={{ width: panels.detail.width }}
+                  >
+                    <Button
+                      size="mini"
+                      type="text"
+                      icon={<IconClose />}
+                      aria-label="关闭详情"
+                      className="absolute top-2 right-2 z-10"
+                      onClick={() => setUi((s) => ({ ...s, detailOpen: false }))}
+                    />
+                    <DetailPanel
+                      conversation={active}
+                      harness={harness}
+                      runs={timeline?.runs ?? []}
+                      harnesses={snapshot.harnesses}
+                      mcpServers={snapshot.mcpServers}
+                      onConfigure={(patch) => {
+                        void store
+                          .configureConversation({ conversationId: active.id, ...patch })
+                          .catch(reportError);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
               <Composer
                 conversation={active}
                 draft={ui.drafts[active.id] ?? ''}
@@ -523,76 +578,47 @@ export function Workspace({
                 }}
               />
             </main>
-            {ui.detailOpen && !detailOverlay && (
+            {panels.detail.mode === 'inline' && (
               <ResizeHandle
                 label="调整详情面板宽度"
-                value={ui.detailWidth}
+                value={panels.detail.width}
                 min={DETAIL_RANGE.min}
                 max={detailMax}
                 onChange={(width) => setUi((s) => ({ ...s, detailWidth: width }))}
                 onReset={() => setUi((s) => ({ ...s, detailWidth: DETAIL_DEFAULT }))}
               />
             )}
-            {ui.detailOpen &&
-              (detailOverlay ? (
-                // Not enough room for three columns: the inspector degrades
-                // to a slide-over instead of squeezing the chat column.
-                <div
-                  className="nx-panel-in absolute inset-y-0 right-0 z-20 flex flex-col border-l border-line-2 bg-surface-1 shadow-mac"
-                  style={{ width: DETAIL_OVERLAY_WIDTH }}
-                >
-                  <Button
-                    size="mini"
-                    type="text"
-                    icon={<IconClose />}
-                    aria-label="关闭详情"
-                    className="absolute top-2 right-2 z-10"
-                    onClick={() => setUi((s) => ({ ...s, detailOpen: false }))}
-                  />
-                  <DetailPanel
-                    conversation={active}
-                    harness={harness}
-                    runs={timeline?.runs ?? []}
-                    harnesses={snapshot.harnesses}
-                    mcpServers={snapshot.mcpServers}
-                    onConfigure={(patch) => {
-                      void store
-                        .configureConversation({ conversationId: active.id, ...patch })
-                        .catch(reportError);
-                    }}
-                  />
-                </div>
-              ) : (
-                <div
-                  className="flex shrink-0 flex-col border-l border-line-2 bg-surface-1"
-                  style={{ width: ui.detailWidth }}
-                >
-                  <DetailPanel
-                    conversation={active}
-                    harness={harness}
-                    runs={timeline?.runs ?? []}
-                    harnesses={snapshot.harnesses}
-                    mcpServers={snapshot.mcpServers}
-                    onConfigure={(patch) => {
-                      void store
-                        .configureConversation({ conversationId: active.id, ...patch })
-                        .catch(reportError);
-                    }}
-                  />
-                </div>
-              ))}
-            {ui.previewOpen && (
+            {panels.detail.mode === 'inline' && (
+              <div
+                className="flex shrink-0 flex-col border-l border-line-2 bg-surface-1"
+                style={{ width: panels.detail.width }}
+              >
+                <DetailPanel
+                  conversation={active}
+                  harness={harness}
+                  runs={timeline?.runs ?? []}
+                  harnesses={snapshot.harnesses}
+                  mcpServers={snapshot.mcpServers}
+                  onConfigure={(patch) => {
+                    void store
+                      .configureConversation({ conversationId: active.id, ...patch })
+                      .catch(reportError);
+                  }}
+                />
+              </div>
+            )}
+            {panels.preview.mode === 'inline' && (
               <ResizeHandle
                 label="调整预览面板宽度"
-                value={ui.previewWidth}
+                value={panels.preview.width}
                 min={PREVIEW_RANGE.min}
                 max={previewMax}
                 onChange={(width) => setUi((s) => ({ ...s, previewWidth: width }))}
                 onReset={() => setUi((s) => ({ ...s, previewWidth: PREVIEW_DEFAULT }))}
               />
             )}
-            {ui.previewOpen && (
-              <div className="min-h-0 shrink-0" style={{ width: ui.previewWidth }}>
+            {panels.preview.mode === 'inline' && (
+              <div className="min-h-0 shrink-0" style={{ width: panels.preview.width }}>
                 <PreviewPanel
                   url={ui.previewUrls[active.id] ?? ''}
                   supportsWebview={webPreview}

@@ -60,7 +60,7 @@ export function Composer(props: ComposerProps) {
     <div className="shrink-0 px-6 pt-1 pb-4">
       <div className="mx-auto max-w-[780px] rounded-xl border border-line-2 bg-elevated shadow-mac focus-within:border-brand">
         <div className="flex items-center gap-3 px-3 pt-2 text-xs text-fg-3">
-          <span className="flex items-center gap-1.5">
+          <span className="flex shrink-0 items-center gap-1.5">
             发给
             <AgentAvatar agent={conversation.harnessId} size="xs" />
             <span className="font-medium text-fg-1">{persona.name}</span>

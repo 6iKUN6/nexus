@@ -18,17 +18,80 @@ export function clampWidth(width: number, range: { min: number; max: number }): 
   return Math.min(range.max, Math.max(range.min, Math.round(width)));
 }
 
+export type PanelPlacement =
+  | { mode: 'closed' }
+  | { mode: 'inline'; width: number }
+  | { mode: 'overlay'; width: number };
+
 /**
- * The detail inspector stays an inline third column only while the chat
- * column keeps its readable width; otherwise it degrades to a slide-over.
+ * An overlay floats over the timeline instead of taking layout space, so the
+ * composer below stays fully visible and clickable. It never covers the whole
+ * row: a sliver of chat stays visible as a click-away target.
  */
-export function detailNeedsOverlay(
-  rowWidth: number,
-  detailWidth: number,
-  previewWidth: number,
-  previewOpen: boolean,
-): boolean {
-  return rowWidth < CHAT_MIN + detailWidth + (previewOpen ? previewWidth : 0);
+function overlayWidth(preferred: number, rowWidth: number): number {
+  return Math.min(preferred, Math.max(240, rowWidth - 48));
+}
+
+/**
+ * Where each side panel goes for the current row width. Panels shrink toward
+ * their range minimum before degrading to a slide-over, so the overlay is the
+ * last resort, not the default at narrow-but-workable widths. When both panels
+ * are open but only one fits inline, the preview stays (it is content) and the
+ * detail inspector floats (it is chrome) — matching macOS inspectors.
+ */
+export function computePanelLayout(opts: {
+  rowWidth: number;
+  detailOpen: boolean;
+  detailWidth: number;
+  previewOpen: boolean;
+  previewWidth: number;
+}): { detail: PanelPlacement; preview: PanelPlacement } {
+  const { rowWidth, detailOpen, previewOpen } = opts;
+  // Unmeasured first paint: assume plenty of room; the observer corrects it.
+  if (rowWidth <= 0) {
+    return {
+      detail: detailOpen
+        ? { mode: 'inline', width: clampWidth(opts.detailWidth, DETAIL_RANGE) }
+        : { mode: 'closed' },
+      preview: previewOpen
+        ? { mode: 'inline', width: clampWidth(opts.previewWidth, PREVIEW_RANGE) }
+        : { mode: 'closed' },
+    };
+  }
+  const budget = rowWidth - CHAT_MIN;
+  if (detailOpen && previewOpen && budget >= DETAIL_RANGE.min + PREVIEW_RANGE.min) {
+    const detailW = clampWidth(
+      Math.min(opts.detailWidth, budget - PREVIEW_RANGE.min),
+      DETAIL_RANGE,
+    );
+    const previewW = clampWidth(Math.min(opts.previewWidth, budget - detailW), PREVIEW_RANGE);
+    return {
+      detail: { mode: 'inline', width: detailW },
+      preview: { mode: 'inline', width: previewW },
+    };
+  }
+  let preview: PanelPlacement = { mode: 'closed' };
+  let remaining = budget;
+  if (previewOpen) {
+    if (budget >= PREVIEW_RANGE.min) {
+      const width = clampWidth(Math.min(opts.previewWidth, budget), PREVIEW_RANGE);
+      preview = { mode: 'inline', width };
+      remaining = budget - width;
+    } else {
+      preview = { mode: 'overlay', width: overlayWidth(PREVIEW_DEFAULT, rowWidth) };
+    }
+  }
+  let detail: PanelPlacement = { mode: 'closed' };
+  if (detailOpen) {
+    detail =
+      remaining >= DETAIL_RANGE.min
+        ? {
+            mode: 'inline',
+            width: clampWidth(Math.min(opts.detailWidth, remaining), DETAIL_RANGE),
+          }
+        : { mode: 'overlay', width: overlayWidth(DETAIL_OVERLAY_WIDTH, rowWidth) };
+  }
+  return { detail, preview };
 }
 
 /**
