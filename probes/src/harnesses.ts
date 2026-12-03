@@ -78,11 +78,21 @@ export const HARNESSES: HarnessProbe[] = [
   {
     id: 'dsh',
     binary: 'dsh',
-    // Unknown until installed: fill in after reading `dsh --help`.
-    buildTurnArgs: () => null,
+    // From `dsh --help` + `dsh --profile headless --help` on 0.2.2-rc.5
+    // (2026-12-03): headless is one-shot per prompt (claude -p style), NDJSON
+    // run events with --json, resume via --session-id. How approval "ask"
+    // reaches the host in headless is still unknown — needs a quota run.
+    buildTurnArgs: ({ prompt, sessionId }) => [
+      '--profile',
+      'headless',
+      '--json',
+      ...(sessionId ? ['--session-id', sessionId] : []),
+      prompt,
+    ],
     findSessionId: (json) => pickString(json, ['session_id', 'sessionId']),
-    helpCommands: [['--version'], ['--help']],
-    notes: 'Install DeepSeek Harness, run the help scenario, then define buildTurnArgs.',
+    helpCommands: [['--version'], ['--help'], ['--profile', 'headless', '--help']],
+    notes:
+      'Permission presets read-only/workspace-write/danger-full-access (approval ask|never), --add-dir widens workspace-write. web/tui profiles exist but are not adapter targets.',
   },
 ];
 

@@ -1,6 +1,6 @@
 # Harness 能力矩阵
 
-状态：**第一轮（headless CLI）已完成**，2026-11-07。第二轮在设计适配器时测长连接协议。DeepSeek Harness 暂缓接入。
+状态：**第一轮（headless CLI）已完成**，2026-11-07。第二轮在设计适配器时测长连接协议。DeepSeek Harness 于 2026-12-03 完成免费探针（help/配置），额度场景待跑。
 
 图例：✓ 支持 · ◐ 降级（写明方式）· ✗ 不支持 · ？ 未测
 
@@ -11,7 +11,7 @@
 | Claude Code | 2.1.319 | `claude -p --output-format stream-json --include-partial-messages` | Claude Agent SDK（可由宿主应答权限） |
 | Codex | 0.154.0 | `codex exec --json` | `codex app-server`（JSON-RPC，有流式增量和审批请求） |
 | pi | 0.84.2 | `pi -p --mode json --session-id` | `pi --mode rpc` 或 `pi-acp`，第二轮对比 |
-| DeepSeek Harness | — | 暂缓 | 暂缓 |
+| DeepSeek Harness | 0.2.2-rc.5 | `dsh --profile headless --json`（一次性任务，NDJSON 运行事件） | 同左（无长连接模式；逐条 prompt 一个进程，`--session-id` 续传） |
 
 ## 能力（第一轮实测）
 
@@ -26,6 +26,14 @@
 | 加载 MCP | ✅ SDK `mcpServers` 按会话注入 | ✅ `thread/start`/`thread/resume` 的 `config.mcp_servers` 按线程注入（0.154.0 已验证，probes/output/codex/mcp-inject）；工具调用审批走 `mcpServer/elicitation/request` | ❌（pi 不加载 stdio MCP，用 extension） |
 | 用量 / token 信息 | ？ | ？ | ？ |
 | 未登录时的错误可识别 | ？ | ？ | ？ |
+
+## DeepSeek Harness 免费探针（2026-12-03，0.2.2-rc.5，未耗额度）
+
+- 接入面：`dsh --profile headless "<task>" --json` 一次性执行并把 NDJSON 运行事件写到 stdout（诊断走 stderr）；`-` 可读 stdin；`--session-id` 续传持久化 Session（未知 id 报错）。
+- 权限：预设 `read-only` / `workspace-write`（默认）/ `danger-full-access`，`--approval-policy ask|never`，`--add-dir` 扩大可写范围；审批通道在 headless 下如何到达宿主（stdin 应答？事件？）**未知，需额度场景观察**。
+- 其他 profile：`web`（127.0.0.1:3080）、`tui`，均非适配器目标。插件化（Cordis），配置可用 `--dump-config` / `--dump-config-schema` 展开（已存档 probes/output/dsh/）。
+- 风险：developer preview，官方声明会有兼容性破坏变更；接入后 fixtures 钉版本。
+- 待额度探针回答：--json 是否含增量 delta、权限请求事件形态与应答方式、用量/未登录错误、取消语义。
 
 ## 结论与适配器决策
 
