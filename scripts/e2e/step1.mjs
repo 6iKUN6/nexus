@@ -443,6 +443,35 @@ await until(
   'webview restored',
 );
 
+// Failure recovery UI (ADR 0022/0024, acceptance scenario 10): a context
+// overflow cannot be retried — the card offers a handoff and opens the drawer.
+await type('textarea', '触发上下文失败');
+await ev(`document.querySelector('textarea').focus()`);
+await key('Enter', 'Enter');
+await until(timelineIncludes('上下文超出模型窗口'), 'context failure card', 30000);
+check(
+  '上下文失败卡片提供交接入口且不提供重试',
+  await ev(
+    `[...document.querySelectorAll('[role=log] button')].some(b => b.innerText.trim() === '交接给其他 Agent') &&
+     ![...document.querySelectorAll('[role=log] button')].some(b => b.innerText.trim() === '重试')`,
+  ),
+);
+await ev(
+  `[...document.querySelectorAll('[role=log] button')].find(b => b.innerText.trim() === '交接给其他 Agent').click()`,
+);
+await until(
+  `!!document.querySelector('.arco-drawer') && document.body.innerText.includes('交接任务')`,
+  'handoff drawer from failure card',
+);
+check('失败卡片直接打开交接对话框', true);
+await ev(
+  `[...document.querySelectorAll('.arco-drawer button')].find(b => b.innerText.trim() === '取消').click()`,
+);
+await until(
+  `!document.querySelector('.arco-drawer-wrapper:not(.arco-drawer-wrapper-hide)')`,
+  'failure drawer closed',
+);
+
 // Draft persists
 await type('textarea', '未发送的草稿');
 await sleep(600);

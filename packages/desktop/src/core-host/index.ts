@@ -17,23 +17,40 @@ const dataDir = process.env.NEXUS_DATA_DIR;
 if (!dataDir) throw new Error('NEXUS_DATA_DIR is not set');
 
 /** Development harness: exercises streaming, tools and permissions without spending quota. */
-const demoScript = (prompt: string): FakeStep[] => [
-  { kind: 'thinking', text: '先搜一下相关代码，再让子代理看入口文件，最后写入笔记。' },
-  { kind: 'text', text: '好的，我先看一下项目结构。' },
-  { kind: 'tool', name: 'Grep', input: { pattern: prompt.slice(0, 20) }, summary: '找到 3 处匹配' },
-  {
-    kind: 'tool',
-    name: 'Task',
-    input: { description: '探索项目入口' },
-    summary: '子代理完成：入口在 src/main.ts',
-    children: [
-      { name: 'Glob', input: { pattern: 'src/**/*.ts' }, summary: '12 个文件' },
-      { name: 'Read', input: { file_path: 'src/main.ts' }, summary: '读取 80 行' },
-    ],
-  },
-  { kind: 'permission', description: '写入 notes.md' },
-  { kind: 'text', text: `\n\n已完成：${prompt}` },
-];
+const demoScript = (prompt: string): FakeStep[] =>
+  prompt.includes('触发上下文失败')
+    ? [
+        { kind: 'text', text: '好的，我整理一下思路。' },
+        // Mirrors a real overflow (Claude/Codex/pi wordings differ, the UI
+        // classifies by code/message): no retry, the way out is a handoff.
+        {
+          kind: 'fail',
+          code: 'context_length_exceeded',
+          message: 'prompt is too long: 210000 tokens > 200000 maximum context window',
+        },
+      ]
+    : [
+        { kind: 'thinking', text: '先搜一下相关代码，再让子代理看入口文件，最后写入笔记。' },
+        { kind: 'text', text: '好的，我先看一下项目结构。' },
+        {
+          kind: 'tool',
+          name: 'Grep',
+          input: { pattern: prompt.slice(0, 20) },
+          summary: '找到 3 处匹配',
+        },
+        {
+          kind: 'tool',
+          name: 'Task',
+          input: { description: '探索项目入口' },
+          summary: '子代理完成：入口在 src/main.ts',
+          children: [
+            { name: 'Glob', input: { pattern: 'src/**/*.ts' }, summary: '12 个文件' },
+            { name: 'Read', input: { file_path: 'src/main.ts' }, summary: '读取 80 行' },
+          ],
+        },
+        { kind: 'permission', description: '写入 notes.md' },
+        { kind: 'text', text: `\n\n已完成：${prompt}` },
+      ];
 
 const adapters: Partial<Record<HarnessId, AgentAdapter>> = {
   'claude-code': createClaudeAdapter(),
